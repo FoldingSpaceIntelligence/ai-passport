@@ -1,16 +1,13 @@
 idf_component_register(
     SRCS "main.c"
-         "demo_navigation.c"
-         "ui_pixel.c"
-         "ui_pixel_math.c"
-         "demo_display.c"
-         "demo_button.c"
-         "demo_audio.c"
-         "demo_battery.c"
-         "demo_radio.c"
-         "demo_wifi.c"
-         "demo_ble.c"
-         "demo_low_power.c"
+         "nil_audio.c"
+         "nil_avatar.c"
+         "nil_nav.c"
+         "nil_store.c"
+         "nil_ui.c"
+         "fonts/nil_font_14.c"
+         "fonts/nil_font_18.c"
     INCLUDE_DIRS "."
-    REQUIRES bsp bt esp_event esp_hw_support esp_netif esp_timer esp_wifi nvs_flash
+    EMBED_FILES "assets/nil_avatar_132x176_rgb565.bin"
+    REQUIRES bsp esp_timer fatfs vfs wear_levelling
 )

@@ -99,6 +99,18 @@ run_static_checks() {
             tests/test_key_guard.c -o "${test_dir}/test_key_guard"
         "${test_dir}/test_key_guard"
     fi
+    # Nil Passport application logic.
+    if [[ -f main/nil_nav.c ]]; then
+        "${CC:-cc}" -std=c11 -Wall -Wextra -Werror -Imain \
+            tests/test_nil_nav.c main/nil_nav.c -o "${test_dir}/test_nil_nav"
+        "${test_dir}/test_nil_nav"
+        "${CC:-cc}" -std=c11 -Wall -Wextra -Werror -Imain \
+            tests/test_nil_avatar.c main/nil_avatar.c -o "${test_dir}/test_nil_avatar"
+        "${test_dir}/test_nil_avatar"
+        "${CC:-cc}" -std=c11 -Wall -Wextra -Werror -Imain \
+            tests/test_nil_wav.c -o "${test_dir}/test_nil_wav"
+        "${test_dir}/test_nil_wav"
+    fi
     "${CC:-cc}" -std=c11 -Wall -Wextra -Werror -Icomponents/bsp/src \
         tests/test_bsp_display_rounding.c components/bsp/src/bsp_display_rounding.c \
         -o "${test_dir}/test_bsp_display_rounding"

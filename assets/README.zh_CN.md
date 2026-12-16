@@ -15,6 +15,13 @@
 - 添加字库前评估 Flash 与内部 RAM 影响；ESP32-C3 无 PSRAM。
 - 不提交许可不允许分发的字库。
 
+Nil Passport 使用 `main/fonts/nil_font_14.c` 和 `main/fonts/nil_font_18.c`：
+由 Noto Sans SC Regular（`@fontsource/noto-sans-sc@5.3.2`，SIL Open Font License 1.1，
+许可全文见 [`fonts/NotoSansSC-OFL.txt`](fonts/NotoSansSC-OFL.txt)）生成的 LVGL 4 bpp
+未压缩位图字库。每个字库包含可打印 ASCII，以及 `main/*.c` 实际用到的中文字符，
+由 `lv_font_conv@1.5.3` 转换。修改任何显示的中文后，运行
+`python3 tools/nil_make_fonts.py` 重新生成（需要 Node.js 和 fontTools）。
+
 ## 图片（images）
 
 可复用的源图与生成的显示资产放在 `images/`。
@@ -25,6 +32,7 @@
 | [`images/readme-hardware-specs.png`](images/readme-hardware-specs.png) | 2172 × 724，PNG RGBA | 保留为可选技术参考图，不再用于首页主视觉。于 2026-09-17 使用内置图像生成工具为本仓库生成；已根据文档中的硬件能力契约核对图中的六项标签与参数。 |
 | [`images/logo-wordmark.png`](images/logo-wordmark.png) | 1648 × 336，PNG RGBA | 从仓库原始 `images/logo.png` 中精确裁切并去除背景的黑色字标；用于中英文项目 README 的浅色主题。 |
 | [`images/logo-wordmark-dark.png`](images/logo-wordmark-dark.png) | 1648 × 336，PNG RGBA | 提取字标的白色版本；README 使用 `<picture>` 在 GitHub 深色主题下显示。 |
+| [`images/nil-passport-avatar-v1.mp4`](images/nil-passport-avatar-v1.mp4) | 480 × 640，H.264，4 秒，无音轨 | Nil Passport 头像循环动画（眨眼、小幅点头、发丝微动），于 2026-12-17 由内置视频工具根据本人头像生成。`tools/nil_make_avatar.sh` 将其转换为 `main/assets/nil_avatar_132x176_rgb565.bin`（32 帧、每秒 8 帧、132 × 176、小端 RGB565，嵌入应用镜像）。 |
 
 - 使用描述性命名，并记录尺寸、像素格式、转换步骤与目标路径。
 - 优先采用适合 240 × 320 RGB565 显示的格式，并纳入 Flash 与内部 RAM 考量。

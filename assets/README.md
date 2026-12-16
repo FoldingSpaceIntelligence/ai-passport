@@ -17,6 +17,14 @@ Store reusable font files and generated font sources in `fonts/`.
 - Check Flash and internal-RAM impact before adding a font; the ESP32-C3 has no PSRAM.
 - Do not commit fonts whose license does not permit redistribution.
 
+Nil Passport uses `main/fonts/nil_font_14.c` and `main/fonts/nil_font_18.c`:
+LVGL 4 bpp uncompressed bitmaps from Noto Sans SC Regular
+(`@fontsource/noto-sans-sc@5.3.2`, SIL Open Font License 1.1; license text in
+[`fonts/NotoSansSC-OFL.txt`](fonts/NotoSansSC-OFL.txt)). Each contains printable
+ASCII plus exactly the Chinese characters used by `main/*.c`, converted with
+`lv_font_conv@1.5.3`. Regenerate them with `python3 tools/nil_make_fonts.py`
+(requires Node.js and fontTools) after changing any displayed Chinese text.
+
 ## Images
 
 Store reusable source images and generated display assets in `images/`.
@@ -27,6 +35,7 @@ Store reusable source images and generated display assets in `images/`.
 | [`images/readme-hardware-specs.png`](images/readme-hardware-specs.png) | 2172 × 724, PNG RGBA | Optional technical infographic retained as a reference asset; it is no longer used as the homepage hero. Generated for this repository with the built-in image generation tool on 2026-09-17; the six labels and values were checked against the documented hardware contract. |
 | [`images/logo-wordmark.png`](images/logo-wordmark.png) | 1648 × 336, PNG RGBA | Transparent black wordmark extracted from the repository's original `images/logo.png`; embedded in both project README files for light backgrounds. |
 | [`images/logo-wordmark-dark.png`](images/logo-wordmark-dark.png) | 1648 × 336, PNG RGBA | White version of the extracted wordmark, used by the README `<picture>` element when GitHub is in dark mode. |
+| [`images/nil-passport-avatar-v1.mp4`](images/nil-passport-avatar-v1.mp4) | 480 × 640, H.264, 4 s, no audio | Nil Passport avatar loop (blink, small nod, hair movement), generated with the built-in video tool from the owner's portrait on 2026-12-17. `tools/nil_make_avatar.sh` converts it to `main/assets/nil_avatar_132x176_rgb565.bin` (32 frames, 8 fps, 132 × 176, little-endian RGB565, embedded in the application image). |
 
 - Use descriptive names and document dimensions, pixel format, conversion steps, and destination.
 - Prefer formats suitable for the 240 × 320 RGB565 display and account for Flash and internal RAM.
