@@ -17,13 +17,23 @@ Store reusable font files and generated font sources in `fonts/`.
 - Check Flash and internal-RAM impact before adding a font; the ESP32-C3 has no PSRAM.
 - Do not commit fonts whose license does not permit redistribution.
 
-Nil Passport uses `main/fonts/nil_font_14.c` and `main/fonts/nil_font_18.c`:
-LVGL 4 bpp uncompressed bitmaps from Noto Sans SC Regular
-(`@fontsource/noto-sans-sc@5.3.2`, SIL Open Font License 1.1; license text in
-[`fonts/NotoSansSC-OFL.txt`](fonts/NotoSansSC-OFL.txt)). Each contains printable
-ASCII plus exactly the Chinese characters used by `main/*.c`, converted with
-`lv_font_conv@1.5.3`. Regenerate them with `python3 tools/nil_make_fonts.py`
-(requires Node.js and fontTools) after changing any displayed Chinese text.
+Nil Passport uses the pixel fonts `main/fonts/nil_font_12.c`, `nil_font_24.c`
+and `nil_font_36.c`: LVGL 1 bpp uncompressed bitmaps from Fusion Pixel Font 12px
+proportional, Simplified Chinese build (release 2026.11.10 of
+[TakWolf/fusion-pixel-font](https://github.com/TakWolf/fusion-pixel-font), SIL Open
+Font License 1.1; license text in [`fonts/FusionPixel-OFL.txt`](fonts/FusionPixel-OFL.txt),
+with the licenses of the fonts it includes in `fonts/FusionPixel-*-OFL.txt`). The
+font is drawn on a 12 px grid, so it is converted only at 12, 24 and 36 px to keep
+every pixel sharp. The 12 px font contains printable ASCII plus exactly the Chinese
+characters used by `main/*.c`; the 24 px font (recording titles) additionally holds
+every GB2312 character the source font has, because titles come from the language
+model at run time; the 36 px font (the name on the card) contains printable ASCII
+only. `main/fonts/nil_font_16.c` is a 16 px 1 bpp bitmap from GNU Unifont 18.0.02
+(from ftp.gnu.org; dual-licensed, used here under the SIL Open Font License 1.1, text
+in [`fonts/Unifont-OFL.txt`](fonts/Unifont-OFL.txt)) with the same character set as the
+24 px font; it draws the role line on the card and the minutes and transcript pages. They are converted with `lv_font_conv@1.5.3`; regenerate them
+with `python3 tools/nil_make_fonts.py` (requires Node.js and fontTools) after changing
+any displayed Chinese text.
 
 ## Images
 
@@ -35,13 +45,12 @@ Store reusable source images and generated display assets in `images/`.
 | [`images/readme-hardware-specs.png`](images/readme-hardware-specs.png) | 2172 × 724, PNG RGBA | Optional technical infographic retained as a reference asset; it is no longer used as the homepage hero. Generated for this repository with the built-in image generation tool on 2026-09-17; the six labels and values were checked against the documented hardware contract. |
 | [`images/logo-wordmark.png`](images/logo-wordmark.png) | 1648 × 336, PNG RGBA | Transparent black wordmark extracted from the repository's original `images/logo.png`; embedded in both project README files for light backgrounds. |
 | [`images/logo-wordmark-dark.png`](images/logo-wordmark-dark.png) | 1648 × 336, PNG RGBA | White version of the extracted wordmark, used by the README `<picture>` element when GitHub is in dark mode. |
-| [`images/nil-passport-avatar-v1.mp4`](images/nil-passport-avatar-v1.mp4) | 480 × 640, H.264, 4 s, no audio | First Nil Passport avatar loop (blink, small nod, hair movement), generated with the built-in video tool from the owner's portrait on 2026-12-17. Kept as the earlier design; no longer embedded. |
-| [`images/nil-passport-avatar-v2-edge.mp4`](images/nil-passport-avatar-v2-edge.mp4) | 480 × 480, H.264, 4 s, no audio | Avatar action 1 (blink, small nod) with the head cropped by the left and top edges, generated the same way on 2026-12-17. Its first frame is the rest pose shared by every action. |
-| [`images/nil-passport-avatar-act-look.mp4`](images/nil-passport-avatar-act-look.mp4) | 480 × 480, H.264, 4 s, no audio | Avatar action 2 (glance right, then left), generated on 2026-12-17 with the rest pose as both first and last frame. |
-| [`images/nil-passport-avatar-act-surprise.mp4`](images/nil-passport-avatar-act-surprise.mp4) | 480 × 480, H.264, 4 s, no audio | Avatar action 3 (eyebrows up, head bob), generated the same way. |
-| [`images/nil-passport-avatar-act-sleepy.mp4`](images/nil-passport-avatar-act-sleepy.mp4) | 480 × 480, H.264, 4 s, no audio | Avatar action 4 (drowsy eyes, then wakes up), generated the same way. |
+| [`images/nil-passport-neon-blink.mp4`](images/nil-passport-neon-blink.mp4) | 480 × 480, H.264, 4 s, no audio | Avatar action 1 (blink, small nod) in monochrome neon-green pixel art, generated with the built-in video tool on 2026-12-17 from a generated pixel-art still of the owner's avatar (head cropped by the left and top edges). That still is the first and last frame of every action, so all actions share one rest pose. |
+| [`images/nil-passport-neon-look.mp4`](images/nil-passport-neon-look.mp4) | 480 × 480, H.264, 4 s, no audio | Avatar action 2 (glance right, then left), generated the same way. |
+| [`images/nil-passport-neon-surprise.mp4`](images/nil-passport-neon-surprise.mp4) | 480 × 480, H.264, 4 s, no audio | Avatar action 3 (eyebrows up, head bob), generated the same way. |
+| [`images/nil-passport-neon-sleepy.mp4`](images/nil-passport-neon-sleepy.mp4) | 480 × 480, H.264, 4 s, no audio | Avatar action 4 (drowsy eyes, then wakes up), generated the same way. |
 
-`tools/nil_make_avatar.py` converts the four action videos into `main/assets/nil_avatar_clips.bin`: 32 frames per action at 8 fps, 192 × 192 little-endian RGB565, with each backdrop shifted to the card colour `#07080A` so only the head is visible. The file holds one shared rest frame plus 8 × 8 tile deltas (about 2 MB for all four actions instead of 9.4 MB raw); the script documents the format and `main/nil_avatar_clip.c` decodes it into one 72 KB RAM buffer.
+`tools/nil_make_avatar.py` converts the four action videos into `main/assets/nil_avatar_clips.bin`: 32 frames per action at 8 fps on a 64 × 64 pixel-art grid, each cell quantised to one of four brightness steps of the neon green `#39FF14` (black, dark, mid, full) and shown as a 3 × 3 block, so the avatar fills 192 × 192 screen pixels on a pure black background. The file holds one shared rest frame plus 4 × 4-cell tile deltas (about 166 KB for all four actions); the script documents the format and `main/nil_avatar_clip.c` expands it into one 72 KB RAM buffer.
 
 - Use descriptive names and document dimensions, pixel format, conversion steps, and destination.
 - Prefer formats suitable for the 240 × 320 RGB565 display and account for Flash and internal RAM.

@@ -6,6 +6,7 @@
 
 #include "bsp_audio.h"
 #include "esp_log.h"
+#include "esp_timer.h"
 #include "freertos/FreeRTOS.h"
 #include "freertos/queue.h"
 #include "freertos/semphr.h"
@@ -20,7 +21,7 @@ static const char *TAG = "nil_audio";
 #define READ_SAMPLES     256                 // 32 ms at 8 kHz
 #define PLAY_BYTES       1024
 #define WRITE_CHUNK      2048
-#define STREAM_BYTES     (16 * 1024)         // ~1 s of 8 kHz audio for Flash erase stalls
+#define STREAM_BYTES     (12 * 1024)         // ~0.75 s of 8 kHz audio for Flash erase stalls
 #define SYNC_EVERY_BYTES (64 * 1024)
 #define FREE_MARGIN      (128 * 1024)
 #define MAX_RECORD_BYTES ((uint32_t)NIL_STORE_BYTES_PER_SEC * 30 * 60)
@@ -64,6 +65,7 @@ static bool s_codec_ok;
 static FILE *volatile s_rec_file;
 static volatile bool s_write_failed;
 static uint32_t s_rec_limit;
+static uint16_t s_rec_id;
 static FILE *s_play_file;
 static uint16_t s_sel_id;
 static uint32_t s_sel_bytes;
@@ -109,8 +111,9 @@ static esp_err_t rec_start(void) {
 
     if (bsp_audio_set_format(NIL_STORE_SAMPLE_RATE, 16, 1) != ESP_OK) return ESP_FAIL;
 
+    uint16_t id = nil_store_next_id();
     char path[32];
-    nil_store_path(nil_store_next_id(), path, sizeof(path));
+    nil_store_path(id, path, sizeof(path));
     FILE *f = fopen(path, "wb");
     if (!f) return ESP_ERR_INVALID_STATE;
     uint8_t header[NIL_WAV_HEADER_BYTES];
@@ -120,6 +123,14 @@ static esp_err_t rec_start(void) {
         unlink(path);
         return ESP_ERR_INVALID_STATE;
     }
+    nil_meta_t meta = {
+        .epoch = nil_store_now(),
+        .boot_id = nil_store_boot_id(),
+        .uptime_s = (uint32_t)(esp_timer_get_time() / 1000000),
+        .state = NIL_META_RECORDING,
+    };
+    if (nil_store_meta_write(id, &meta) != ESP_OK) ESP_LOGW(TAG, "metadata for %u not saved", id);
+    s_rec_id = id;
     xStreamBufferReset(s_stream);
     s_write_failed = false;
     s_rec_bytes = 0;
@@ -147,6 +158,10 @@ static void rec_finish(void) {
     fseek(f, 0, SEEK_SET);
     fwrite(header, 1, sizeof(header), f);
     fclose(f);
+    nil_meta_t meta;
+    nil_store_meta_read(s_rec_id, &meta);
+    meta.state = NIL_META_PENDING;
+    nil_store_meta_write(s_rec_id, &meta);
     ESP_LOGI(TAG, "saved %u bytes (%u s)", (unsigned)data,
              (unsigned)(data / NIL_STORE_BYTES_PER_SEC));
 }

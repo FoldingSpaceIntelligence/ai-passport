@@ -11,29 +11,40 @@ static void test_card(void) {
     assert(nil_nav_key(&n, NIL_KEY_UP) == NIL_EFFECT_AVATAR_PLAY);
     assert(nil_nav_key(&n, NIL_KEY_DOWN) == NIL_EFFECT_AVATAR_PLAY);
     assert(n.page == NIL_PAGE_CARD);
-    assert(nil_nav_key(&n, NIL_KEY_OK_LONG) == NIL_EFFECT_RECORD_TOGGLE);
+    assert(nil_nav_key(&n, NIL_KEY_OK) == NIL_EFFECT_RECORD_TOGGLE);
+    assert(n.page == NIL_PAGE_CARD);
+    assert(nil_nav_key(&n, NIL_KEY_UP_LONG) == NIL_EFFECT_BRIGHTNESS);
     assert(n.page == NIL_PAGE_CARD);
 
-    // While recording, short OK keeps the card (and its dot) on screen.
+    // Wi-Fi setup: long DOWN opens it, long DOWN inside forgets, long OK returns.
+    assert(nil_nav_key(&n, NIL_KEY_DOWN_LONG) == NIL_EFFECT_OPEN_NET && n.page == NIL_PAGE_NET);
+    assert(nil_nav_key(&n, NIL_KEY_UP) == NIL_EFFECT_NONE);
+    assert(nil_nav_key(&n, NIL_KEY_OK) == NIL_EFFECT_NONE);
+    assert(nil_nav_key(&n, NIL_KEY_DOWN_LONG) == NIL_EFFECT_NET_FORGET && n.page == NIL_PAGE_NET);
+    assert(nil_nav_key(&n, NIL_KEY_OK_LONG) == NIL_EFFECT_CLOSE_NET && n.page == NIL_PAGE_CARD);
+
+    // While recording, long OK keeps the card (and its dot) on screen.
     n.recording = true;
-    assert(nil_nav_key(&n, NIL_KEY_OK) == NIL_EFFECT_NONE && n.page == NIL_PAGE_CARD);
+    assert(nil_nav_key(&n, NIL_KEY_OK_LONG) == NIL_EFFECT_NONE && n.page == NIL_PAGE_CARD);
+    assert(nil_nav_key(&n, NIL_KEY_DOWN_LONG) == NIL_EFFECT_NONE && n.page == NIL_PAGE_CARD);
     assert(nil_nav_key(&n, NIL_KEY_UP) == NIL_EFFECT_AVATAR_PLAY);
-    assert(nil_nav_key(&n, NIL_KEY_OK_LONG) == NIL_EFFECT_RECORD_TOGGLE);
+    assert(nil_nav_key(&n, NIL_KEY_OK) == NIL_EFFECT_RECORD_TOGGLE);
     n.recording = false;
-    assert(nil_nav_key(&n, NIL_KEY_OK) == NIL_EFFECT_SHOW_LIST && n.page == NIL_PAGE_LIST);
+    assert(nil_nav_key(&n, NIL_KEY_OK_LONG) == NIL_EFFECT_SHOW_LIST && n.page == NIL_PAGE_LIST);
 }
 
 static void test_list_and_detail(void) {
     nil_nav_t n;
     nil_nav_init(&n);
-    nil_nav_key(&n, NIL_KEY_OK);
+    nil_nav_key(&n, NIL_KEY_OK_LONG);
 
     // Empty list: nothing to select or open; long OK goes back.
+    assert(nil_nav_key(&n, NIL_KEY_UP_LONG) == NIL_EFFECT_NONE);   // card only
     assert(nil_nav_key(&n, NIL_KEY_DOWN) == NIL_EFFECT_NONE);
     assert(nil_nav_key(&n, NIL_KEY_OK) == NIL_EFFECT_NONE && n.page == NIL_PAGE_LIST);
     assert(nil_nav_key(&n, NIL_KEY_OK_LONG) == NIL_EFFECT_SHOW_CARD && n.page == NIL_PAGE_CARD);
 
-    nil_nav_key(&n, NIL_KEY_OK);
+    nil_nav_key(&n, NIL_KEY_OK_LONG);
     nil_nav_set_count(&n, 3);
     assert(nil_nav_key(&n, NIL_KEY_UP) == NIL_EFFECT_NONE && n.index == 0);
     assert(nil_nav_key(&n, NIL_KEY_DOWN) == NIL_EFFECT_LIST_MOVED && n.index == 1);
@@ -46,6 +57,18 @@ static void test_list_and_detail(void) {
     assert(nil_nav_key(&n, NIL_KEY_UP) == NIL_EFFECT_NONE);
     assert(nil_nav_key(&n, NIL_KEY_DOWN) == NIL_EFFECT_ACTION_MOVED && n.action == NIL_ACTION_BACK_15);
     assert(nil_nav_key(&n, NIL_KEY_DOWN) == NIL_EFFECT_ACTION_MOVED && n.action == NIL_ACTION_FORWARD_15);
+    assert(nil_nav_key(&n, NIL_KEY_DOWN) == NIL_EFFECT_ACTION_MOVED && n.action == NIL_ACTION_READ);
+
+    // The reader: UP/DOWN/OK turn pages, long keys other than OK do nothing.
+    assert(nil_nav_key(&n, NIL_KEY_OK) == NIL_EFFECT_OPEN_READER && n.page == NIL_PAGE_READER);
+    assert(nil_nav_key(&n, NIL_KEY_DOWN) == NIL_EFFECT_READER_NEXT);
+    assert(nil_nav_key(&n, NIL_KEY_OK) == NIL_EFFECT_READER_NEXT);
+    assert(nil_nav_key(&n, NIL_KEY_UP) == NIL_EFFECT_READER_PREV);
+    assert(nil_nav_key(&n, NIL_KEY_UP_LONG) == NIL_EFFECT_NONE);
+    assert(nil_nav_key(&n, NIL_KEY_DOWN_LONG) == NIL_EFFECT_NONE);
+    assert(nil_nav_key(&n, NIL_KEY_OK_LONG) == NIL_EFFECT_CLOSE_READER && n.page == NIL_PAGE_DETAIL);
+    assert(n.action == NIL_ACTION_READ);
+
     assert(nil_nav_key(&n, NIL_KEY_DOWN) == NIL_EFFECT_ACTION_MOVED && n.action == NIL_ACTION_DELETE);
     assert(nil_nav_key(&n, NIL_KEY_DOWN) == NIL_EFFECT_NONE && n.action == NIL_ACTION_DELETE);
     assert(nil_nav_key(&n, NIL_KEY_OK) == NIL_EFFECT_RUN_ACTION && n.page == NIL_PAGE_DETAIL);
@@ -65,6 +88,12 @@ static void test_list_and_detail(void) {
     assert(n.page == NIL_PAGE_LIST && n.index == 1 && n.count == 2);
     nil_nav_clip_deleted(&n, 0);
     assert(n.page == NIL_PAGE_LIST && n.index == 0 && n.count == 0);
+
+    // A rescan that empties the list leaves the reader as well.
+    n.page = NIL_PAGE_READER;
+    n.count = 1;
+    nil_nav_set_count(&n, 0);
+    assert(n.page == NIL_PAGE_LIST);
 }
 
 static void test_list_window(void) {

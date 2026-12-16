@@ -70,10 +70,70 @@ static void expect(const uint8_t *buf, uint16_t left, uint16_t right) {
     }
 }
 
+// Pixel-art clip: 4x4 screen pixels from 2x2 cells at scale 2, one cell per
+// tile, 1 clip of 2 frames. Frame 1 changes cell (1, 1).
+static void test_scaled(void) {
+    uint8_t s[64] = {0};
+    memcpy(s, "NAV1", 4);
+    const uint16_t hdr[6] = {4, 4, 1, 1, 2, 2};
+    for (int i = 0; i < 6; i++) {
+        s[4 + i * 2] = (uint8_t)hdr[i];
+        s[5 + i * 2] = (uint8_t)(hdr[i] >> 8);
+    }
+    const uint16_t rest[4] = {0x0101, 0x0202, 0x0303, 0x0404};
+    for (int i = 0; i < 4; i++) {
+        s[16 + i * 2] = (uint8_t)rest[i];
+        s[17 + i * 2] = (uint8_t)(rest[i] >> 8);
+    }
+    const size_t offsets = 24, record = offsets + 2 * 4;
+    s[offsets + 4] = (uint8_t)record;             // frame 1 record offset
+    s[record] = 1;                                // one tile
+    s[record + 2] = 3;                            // tile index 3 = cell (1, 1)
+    s[record + 4] = 0x99;
+    s[record + 5] = 0x09;
+    size_t len = record + 6;
+
+    nil_clips_t c;
+    nil_clip_player_t p;
+    uint8_t buf[4 * 4 * 2];
+    assert(nil_clips_open(&c, s, len));
+    assert(c.scale == 2 && c.width == 4 && c.height == 4);
+    nil_clip_player_init(&p, &c, buf);
+    for (int y = 0; y < 4; y++) {
+        for (int x = 0; x < 4; x++) {
+            uint16_t v = (uint16_t)(buf[(y * 4 + x) * 2] | buf[(y * 4 + x) * 2 + 1] << 8);
+            assert(v == rest[(y / 2) * 2 + x / 2]);
+        }
+    }
+    assert(nil_clip_player_seek(&p, 0, 1));
+    for (int y = 0; y < 4; y++) {
+        for (int x = 0; x < 4; x++) {
+            uint16_t v = (uint16_t)(buf[(y * 4 + x) * 2] | buf[(y * 4 + x) * 2 + 1] << 8);
+            uint16_t want = (x >= 2 && y >= 2) ? 0x0999 : rest[(y / 2) * 2 + x / 2];
+            assert(v == want);
+        }
+    }
+
+    // Cell resolution: one pixel per cell, the same frames.
+    uint8_t cells[2 * 2 * 2];
+    nil_clip_player_init_cells(&p, &c, cells);
+    for (int i = 0; i < 4; i++) assert((uint16_t)(cells[i * 2] | cells[i * 2 + 1] << 8) == rest[i]);
+    assert(nil_clip_player_seek(&p, 0, 1));
+    assert((uint16_t)(cells[6] | cells[7] << 8) == 0x0999);
+    assert(nil_clip_player_seek(&p, 0, 0));
+    assert((uint16_t)(cells[6] | cells[7] << 8) == 0x0404);
+
+    // The screen size must be a whole number of scaled tiles.
+    s[4] = 3;
+    assert(!nil_clips_open(&c, s, len));
+}
+
 int main(void) {
     nil_clips_t c;
     nil_clip_player_t p;
     uint8_t buf[FRAME_BYTES];
+
+    test_scaled();
 
     build();
     assert(nil_clips_open(&c, blob, blob_len));

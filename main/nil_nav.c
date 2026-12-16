@@ -15,11 +15,17 @@ static nil_effect_t card_key(nil_nav_t *n, nil_key_t key) {
     case NIL_KEY_DOWN:
         return NIL_EFFECT_AVATAR_PLAY;
     case NIL_KEY_OK:
+        return NIL_EFFECT_RECORD_TOGGLE;
+    case NIL_KEY_OK_LONG:
         if (n->recording) return NIL_EFFECT_NONE;
         n->page = NIL_PAGE_LIST;
         return NIL_EFFECT_SHOW_LIST;
-    case NIL_KEY_OK_LONG:
-        return NIL_EFFECT_RECORD_TOGGLE;
+    case NIL_KEY_UP_LONG:
+        return NIL_EFFECT_BRIGHTNESS;
+    case NIL_KEY_DOWN_LONG:
+        if (n->recording) return NIL_EFFECT_NONE;
+        n->page = NIL_PAGE_NET;
+        return NIL_EFFECT_OPEN_NET;
     }
     return NIL_EFFECT_NONE;
 }
@@ -42,6 +48,9 @@ static nil_effect_t list_key(nil_nav_t *n, nil_key_t key) {
     case NIL_KEY_OK_LONG:
         n->page = NIL_PAGE_CARD;
         return NIL_EFFECT_SHOW_CARD;
+    case NIL_KEY_UP_LONG:
+    case NIL_KEY_DOWN_LONG:
+        break;
     }
     return NIL_EFFECT_NONE;
 }
@@ -57,10 +66,50 @@ static nil_effect_t detail_key(nil_nav_t *n, nil_key_t key) {
         n->action++;
         return NIL_EFFECT_ACTION_MOVED;
     case NIL_KEY_OK:
+        if (n->action == NIL_ACTION_READ) {
+            n->page = NIL_PAGE_READER;
+            return NIL_EFFECT_OPEN_READER;
+        }
         return NIL_EFFECT_RUN_ACTION;
     case NIL_KEY_OK_LONG:
         n->page = NIL_PAGE_LIST;
         return NIL_EFFECT_CLOSE_CLIP;
+    case NIL_KEY_UP_LONG:
+    case NIL_KEY_DOWN_LONG:
+        break;
+    }
+    return NIL_EFFECT_NONE;
+}
+
+static nil_effect_t reader_key(nil_nav_t *n, nil_key_t key) {
+    switch (key) {
+    case NIL_KEY_UP:
+        return NIL_EFFECT_READER_PREV;
+    case NIL_KEY_DOWN:
+    case NIL_KEY_OK:
+        return NIL_EFFECT_READER_NEXT;
+    case NIL_KEY_OK_LONG:
+        n->page = NIL_PAGE_DETAIL;
+        return NIL_EFFECT_CLOSE_READER;
+    case NIL_KEY_UP_LONG:
+    case NIL_KEY_DOWN_LONG:
+        break;
+    }
+    return NIL_EFFECT_NONE;
+}
+
+static nil_effect_t net_key(nil_nav_t *n, nil_key_t key) {
+    switch (key) {
+    case NIL_KEY_OK_LONG:
+        n->page = NIL_PAGE_CARD;
+        return NIL_EFFECT_CLOSE_NET;
+    case NIL_KEY_DOWN_LONG:
+        return NIL_EFFECT_NET_FORGET;
+    case NIL_KEY_UP:
+    case NIL_KEY_DOWN:
+    case NIL_KEY_OK:
+    case NIL_KEY_UP_LONG:
+        break;
     }
     return NIL_EFFECT_NONE;
 }
@@ -70,6 +119,8 @@ nil_effect_t nil_nav_key(nil_nav_t *n, nil_key_t key) {
     case NIL_PAGE_CARD:   return card_key(n, key);
     case NIL_PAGE_LIST:   return list_key(n, key);
     case NIL_PAGE_DETAIL: return detail_key(n, key);
+    case NIL_PAGE_READER: return reader_key(n, key);
+    case NIL_PAGE_NET:    return net_key(n, key);
     }
     return NIL_EFFECT_NONE;
 }
@@ -78,7 +129,7 @@ void nil_nav_set_count(nil_nav_t *n, uint16_t count) {
     n->count = count;
     if (count == 0) {
         n->index = 0;
-        if (n->page == NIL_PAGE_DETAIL) n->page = NIL_PAGE_LIST;
+        if (n->page == NIL_PAGE_DETAIL || n->page == NIL_PAGE_READER) n->page = NIL_PAGE_LIST;
     } else if (n->index >= count) {
         n->index = count - 1;
     }

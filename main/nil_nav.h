@@ -1,11 +1,14 @@
 // main/nil_nav.h - Nil Passport page and key state machine (pure logic, host-tested).
 //
 // Keys:
-//   Card    UP/DOWN play the avatar; OK opens the recording list (ignored while
-//           recording, so the recording dot stays visible); long OK starts or
-//           stops recording.
+//   Card    UP/DOWN play the avatar; long UP cycles the screen brightness; OK
+//           starts or stops recording; long OK opens the recording list; long
+//           DOWN opens Wi-Fi setup (both ignored while recording, so the
+//           recording dot stays visible).
 //   List    UP/DOWN select; OK opens the selected recording; long OK returns to the card.
 //   Detail  UP/DOWN select an action; OK runs it; long OK returns to the list.
+//   Reader  UP/DOWN turn the page (OK also turns forward); long OK returns to the detail.
+//   Wi-Fi   long DOWN forgets the saved network; long OK returns to the card.
 #pragma once
 
 #include <stdbool.h>
@@ -15,6 +18,8 @@ typedef enum {
     NIL_PAGE_CARD = 0,
     NIL_PAGE_LIST,
     NIL_PAGE_DETAIL,
+    NIL_PAGE_READER,
+    NIL_PAGE_NET,
 } nil_page_t;
 
 typedef enum {
@@ -22,12 +27,15 @@ typedef enum {
     NIL_KEY_DOWN,
     NIL_KEY_OK,
     NIL_KEY_OK_LONG,
+    NIL_KEY_UP_LONG,
+    NIL_KEY_DOWN_LONG,
 } nil_key_t;
 
 typedef enum {
     NIL_ACTION_PLAY_PAUSE = 0,
     NIL_ACTION_BACK_15,
     NIL_ACTION_FORWARD_15,
+    NIL_ACTION_READ,
     NIL_ACTION_DELETE,
     NIL_ACTION_COUNT,
 } nil_action_t;
@@ -36,13 +44,21 @@ typedef enum {
     NIL_EFFECT_NONE = 0,
     NIL_EFFECT_AVATAR_PLAY,     // card: play the avatar once
     NIL_EFFECT_RECORD_TOGGLE,   // card: start or stop recording
-    NIL_EFFECT_SHOW_CARD,       // page changed to the card
+    NIL_EFFECT_SHOW_CARD,       // page changed to the card (from the list)
     NIL_EFFECT_SHOW_LIST,       // page changed to the list (from the card)
     NIL_EFFECT_LIST_MOVED,      // list selection changed
     NIL_EFFECT_OPEN_CLIP,       // page changed to the detail of `index`
     NIL_EFFECT_CLOSE_CLIP,      // page changed from the detail back to the list
     NIL_EFFECT_ACTION_MOVED,    // detail action selection changed
     NIL_EFFECT_RUN_ACTION,      // run `action` on the open clip
+    NIL_EFFECT_BRIGHTNESS,      // card: switch to the next brightness level
+    NIL_EFFECT_OPEN_READER,     // page changed from the detail to the reader
+    NIL_EFFECT_READER_PREV,     // reader: previous page
+    NIL_EFFECT_READER_NEXT,     // reader: next page
+    NIL_EFFECT_CLOSE_READER,    // page changed from the reader back to the detail
+    NIL_EFFECT_OPEN_NET,        // page changed from the card to Wi-Fi setup
+    NIL_EFFECT_CLOSE_NET,       // page changed from Wi-Fi setup back to the card
+    NIL_EFFECT_NET_FORGET,      // Wi-Fi setup: forget the saved network
 } nil_effect_t;
 
 typedef struct {
