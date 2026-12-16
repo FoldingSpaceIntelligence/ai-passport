@@ -2,20 +2,25 @@
 #include "nil_ui.h"
 #include "nil_audio.h"
 #include "nil_avatar.h"
+#include "nil_avatar_clip.h"
 #include "nil_fonts.h"
 
+#include "esp_log.h"
 #include "lvgl.h"
 #include <stdio.h>
+#include <string.h>
 
-// Avatar frames: tools/nil_make_avatar.sh -> main/assets/nil_avatar_132x176_rgb565.bin
-#define NIL_AVATAR_W        132
-#define NIL_AVATAR_H        176
-#define NIL_AVATAR_FRAMES   32
+// Avatar clips: tools/nil_make_avatar.py -> main/assets/nil_avatar_clips.bin
+#define NIL_AVATAR_W        192
+#define NIL_AVATAR_H        192
 #define NIL_AVATAR_FRAME_MS 125
-#define NIL_AVATAR_IDLE_MS  60000
+#define NIL_AVATAR_IDLE_MS  30000
 #define NIL_AVATAR_FRAME_BYTES (NIL_AVATAR_W * NIL_AVATAR_H * 2)
 
-extern const uint8_t nil_avatar_start[] asm("_binary_nil_avatar_132x176_rgb565_bin_start");
+extern const uint8_t nil_avatar_clips_start[] asm("_binary_nil_avatar_clips_bin_start");
+extern const uint8_t nil_avatar_clips_end[] asm("_binary_nil_avatar_clips_bin_end");
+
+static const char *TAG = "nil_ui";
 
 #define COLOR_BG      0x101114
 #define COLOR_BLACK   0x07080A
@@ -47,9 +52,13 @@ static const char *const TOAST_TEXT[] = {
     [NIL_TOAST_DELETE_FAILED] = "删除失败",
 };
 
-static lv_image_dsc_t s_frames[NIL_AVATAR_FRAMES];
+static uint8_t s_avatar_buf[NIL_AVATAR_FRAME_BYTES] __attribute__((aligned(4)));
+static lv_image_dsc_t s_avatar_dsc;
+static nil_clips_t s_clips;
+static nil_clip_player_t s_player;
+static bool s_clips_ok;
 static nil_avatar_t s_avatar;
-static uint16_t s_shown_frame;
+static uint16_t s_shown_clip, s_shown_frame;
 
 static lv_obj_t *s_scr;
 static lv_obj_t *s_card, *s_list, *s_detail;
@@ -112,32 +121,42 @@ static void dot_anim(void *obj, int32_t v) {
 }
 
 static void build_card(void) {
+    // One background colour for the whole card; the avatar frames are baked
+    // onto the same colour, so only the head shows.
     s_card = page();
-    lv_obj_t *wrap = box(s_card, 0, 6, 240, 198, COLOR_BLACK);
-    for (int i = 0; i < NIL_AVATAR_FRAMES; i++) {
-        s_frames[i] = (lv_image_dsc_t){
-            .header = {
-                .magic = LV_IMAGE_HEADER_MAGIC,
-                .cf = LV_COLOR_FORMAT_RGB565,
-                .w = NIL_AVATAR_W,
-                .h = NIL_AVATAR_H,
-                .stride = NIL_AVATAR_W * 2,
-            },
-            .data_size = NIL_AVATAR_FRAME_BYTES,
-            .data = nil_avatar_start + (size_t)i * NIL_AVATAR_FRAME_BYTES,
-        };
+    lv_obj_set_style_bg_color(s_card, lv_color_hex(COLOR_BLACK), 0);
+    s_clips_ok = nil_clips_open(&s_clips, nil_avatar_clips_start,
+                                (size_t)(nil_avatar_clips_end - nil_avatar_clips_start)) &&
+                 s_clips.width == NIL_AVATAR_W && s_clips.height == NIL_AVATAR_H;
+    if (s_clips_ok) {
+        nil_clip_player_init(&s_player, &s_clips, s_avatar_buf);
+    } else {
+        ESP_LOGE(TAG, "avatar clips invalid");
+        memset(s_avatar_buf, 0, sizeof(s_avatar_buf));
     }
-    s_avatar_img = lv_image_create(wrap);
-    lv_image_set_src(s_avatar_img, &s_frames[0]);
-    lv_obj_center(s_avatar_img);
+    s_avatar_dsc = (lv_image_dsc_t){
+        .header = {
+            .magic = LV_IMAGE_HEADER_MAGIC,
+            .cf = LV_COLOR_FORMAT_RGB565,
+            .w = NIL_AVATAR_W,
+            .h = NIL_AVATAR_H,
+            .stride = NIL_AVATAR_W * 2,
+        },
+        .data_size = NIL_AVATAR_FRAME_BYTES,
+        .data = s_avatar_buf,
+    };
+    // Flush with the left and top edges of the panel.
+    s_avatar_img = lv_image_create(s_card);
+    lv_image_set_src(s_avatar_img, &s_avatar_dsc);
+    lv_obj_set_pos(s_avatar_img, 0, 0);
 
     lv_obj_t *name = text(s_card, &lv_font_montserrat_28, COLOR_INK, "Nil");
-    lv_obj_align(name, LV_ALIGN_TOP_MID, 0, 216);
+    lv_obj_align(name, LV_ALIGN_TOP_MID, 0, 206);
     lv_obj_t *role = text(s_card, &nil_font_14, COLOR_ROLE, "清华CS硕士｜空间折叠合伙人");
-    lv_obj_align(role, LV_ALIGN_TOP_MID, 0, 254);
+    lv_obj_align(role, LV_ALIGN_TOP_MID, 0, 244);
 
     s_toast = text(s_card, &nil_font_14, COLOR_RED, "");
-    lv_obj_align(s_toast, LV_ALIGN_TOP_MID, 0, 276);
+    lv_obj_align(s_toast, LV_ALIGN_TOP_MID, 0, 268);
     lv_obj_add_flag(s_toast, LV_OBJ_FLAG_HIDDEN);
 
     s_dot = box(s_card, 114, 320 - 14 - 12, 12, 12, COLOR_RED);
@@ -221,15 +240,23 @@ static void update_detail_progress(void) {
     s_last_playing = playing;
 }
 
+static void show_avatar_frame(uint16_t clip, uint16_t frame) {
+    if (!s_clips_ok) return;
+    // Every clip's frame 0 is the shared rest frame.
+    if (frame == 0 && s_shown_frame == 0) return;
+    if (clip == s_shown_clip && frame == s_shown_frame) return;
+    nil_clip_player_seek(&s_player, clip, frame);
+    s_shown_clip = s_player.clip;
+    s_shown_frame = s_player.frame;
+    lv_obj_invalidate(s_avatar_img);
+}
+
 static void tick_cb(lv_timer_t *t) {
     (void)t;
     uint32_t now = lv_tick_get();
     if (s_page == NIL_PAGE_CARD) {
         uint16_t frame = nil_avatar_update(&s_avatar, now);
-        if (frame != s_shown_frame) {
-            lv_image_set_src(s_avatar_img, &s_frames[frame]);
-            s_shown_frame = frame;
-        }
+        show_avatar_frame(s_avatar.clip, frame);
     } else if (s_page == NIL_PAGE_DETAIL) {
         update_detail_progress();
     }
@@ -261,12 +288,12 @@ void nil_ui_init(void) {
     build_detail();
     // Battery stays above every page, inside the 30 px rounded-corner mask.
     s_battery = text(s_scr, &lv_font_montserrat_14, COLOR_MUTED, "");
-    // x = 240 - 16 keeps the text right of the 132 px avatar and inside the corner arc.
+    // x = 240 - 16 keeps the text right of the 192 px avatar and inside the corner arc.
     lv_obj_align(s_battery, LV_ALIGN_TOP_RIGHT, -16, 8);
     lv_obj_add_flag(s_battery, LV_OBJ_FLAG_HIDDEN);
 
-    nil_avatar_init(&s_avatar, NIL_AVATAR_FRAMES, NIL_AVATAR_FRAME_MS, NIL_AVATAR_IDLE_MS,
-                    lv_tick_get());
+    nil_avatar_init(&s_avatar, s_clips_ok ? s_clips.clips : 1, s_clips_ok ? s_clips.frames : 1,
+                    NIL_AVATAR_FRAME_MS, NIL_AVATAR_IDLE_MS, lv_tick_get());
     lv_screen_load(s_scr);
     nil_ui_show_card();
     lv_timer_create(tick_cb, TICK_MS, NULL);
@@ -288,8 +315,7 @@ static void show_page(nil_page_t p) {
 void nil_ui_show_card(void) {
     show_page(NIL_PAGE_CARD);
     nil_avatar_rest(&s_avatar, lv_tick_get());
-    s_shown_frame = 0;
-    lv_image_set_src(s_avatar_img, &s_frames[0]);
+    show_avatar_frame(s_avatar.clip, 0);
 }
 
 void nil_ui_avatar_play(void) {

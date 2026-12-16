@@ -32,7 +32,13 @@ Nil Passport 使用 `main/fonts/nil_font_14.c` 和 `main/fonts/nil_font_18.c`：
 | [`images/readme-hardware-specs.png`](images/readme-hardware-specs.png) | 2172 × 724，PNG RGBA | 保留为可选技术参考图，不再用于首页主视觉。于 2026-09-17 使用内置图像生成工具为本仓库生成；已根据文档中的硬件能力契约核对图中的六项标签与参数。 |
 | [`images/logo-wordmark.png`](images/logo-wordmark.png) | 1648 × 336，PNG RGBA | 从仓库原始 `images/logo.png` 中精确裁切并去除背景的黑色字标；用于中英文项目 README 的浅色主题。 |
 | [`images/logo-wordmark-dark.png`](images/logo-wordmark-dark.png) | 1648 × 336，PNG RGBA | 提取字标的白色版本；README 使用 `<picture>` 在 GitHub 深色主题下显示。 |
-| [`images/nil-passport-avatar-v1.mp4`](images/nil-passport-avatar-v1.mp4) | 480 × 640，H.264，4 秒，无音轨 | Nil Passport 头像循环动画（眨眼、小幅点头、发丝微动），于 2026-12-17 由内置视频工具根据本人头像生成。`tools/nil_make_avatar.sh` 将其转换为 `main/assets/nil_avatar_132x176_rgb565.bin`（32 帧、每秒 8 帧、132 × 176、小端 RGB565，嵌入应用镜像）。 |
+| [`images/nil-passport-avatar-v1.mp4`](images/nil-passport-avatar-v1.mp4) | 480 × 640，H.264，4 秒，无音轨 | 第一版 Nil Passport 头像循环动画（眨眼、小幅点头、发丝微动），于 2026-12-17 由内置视频工具根据本人头像生成。作为早期设计保留，固件已不再嵌入。 |
+| [`images/nil-passport-avatar-v2-edge.mp4`](images/nil-passport-avatar-v2-edge.mp4) | 480 × 480，H.264，4 秒，无音轨 | 头像动作 1（眨眼、小幅点头），头部贴着左边和上边裁切，于 2026-12-17 以同样方式生成。它的第一帧是所有动作共用的静止画面。 |
+| [`images/nil-passport-avatar-act-look.mp4`](images/nil-passport-avatar-act-look.mp4) | 480 × 480，H.264，4 秒，无音轨 | 头像动作 2（先向右看、再向左看），于 2026-12-17 以静止画面同时作为首帧和尾帧生成。 |
+| [`images/nil-passport-avatar-act-surprise.mp4`](images/nil-passport-avatar-act-surprise.mp4) | 480 × 480，H.264，4 秒，无音轨 | 头像动作 3（扬眉、头部轻弹），以同样方式生成。 |
+| [`images/nil-passport-avatar-act-sleepy.mp4`](images/nil-passport-avatar-act-sleepy.mp4) | 480 × 480，H.264，4 秒，无音轨 | 头像动作 4（犯困眯眼，随后醒来），以同样方式生成。 |
+
+`tools/nil_make_avatar.py` 将四个动作视频转换为 `main/assets/nil_avatar_clips.bin`：每个动作 32 帧、每秒 8 帧、192 × 192、小端 RGB565，并把各自的背景换成工牌底色 `#07080A`，屏幕上只显示头部。文件内含一张共用静止帧加上 8 × 8 分块差分（四个动作合计约 2 MB，原始格式需要 9.4 MB）；格式说明见脚本，`main/nil_avatar_clip.c` 把它解码到一块 72 KB 的内存缓冲区。
 
 - 使用描述性命名，并记录尺寸、像素格式、转换步骤与目标路径。
 - 优先采用适合 240 × 320 RGB565 显示的格式，并纳入 Flash 与内部 RAM 考量。

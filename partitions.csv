@@ -1,7 +1,7 @@
 # Name,   Type, SubType, Offset,   Size,     Flags
-# Nil Passport: 3 MB application (code + avatar frames), the rest is a FAT
-# partition for voice recordings (about 5 minutes at 8 kHz, 16-bit, mono).
+# Nil Passport: 3.5 MB application (code + avatar frames), the rest is a FAT
+# partition for voice recordings (about 4.5 minutes at 8 kHz, 16-bit, mono).
 nvs,      data, nvs,     0x9000,   0x6000,
 phy_init, data, phy,     0xf000,   0x1000,
-factory,  app,  factory, 0x10000,  0x300000,
-storage,  data, fat,     0x310000, 0x4f0000,
+factory,  app,  factory, 0x10000,  0x380000,
+storage,  data, fat,     0x390000, 0x470000,

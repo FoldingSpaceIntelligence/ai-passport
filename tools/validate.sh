@@ -108,6 +108,9 @@ run_static_checks() {
             tests/test_nil_avatar.c main/nil_avatar.c -o "${test_dir}/test_nil_avatar"
         "${test_dir}/test_nil_avatar"
         "${CC:-cc}" -std=c11 -Wall -Wextra -Werror -Imain \
+            tests/test_nil_avatar_clip.c main/nil_avatar_clip.c -o "${test_dir}/test_nil_avatar_clip"
+        "${test_dir}/test_nil_avatar_clip"
+        "${CC:-cc}" -std=c11 -Wall -Wextra -Werror -Imain \
             tests/test_nil_wav.c -o "${test_dir}/test_nil_wav"
         "${test_dir}/test_nil_wav"
     fi
