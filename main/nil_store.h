@@ -1,8 +1,8 @@
 // main/nil_store.h - recordings stored as WAV files on the FAT "storage" partition.
 //
 // Files are /rec/R0001.WAV, R0002.WAV, ... (8 kHz, 16-bit, mono), each with
-// optional sidecars of the same number: .INF metadata (nil_meta.h), .TXT
-// transcript and .DOC minutes plus transcript. Call from worker tasks only:
+// optional sidecars of the same number: .INF metadata (nil_meta.h), .SUM
+// minutes and .TXT transcript. Call from worker tasks only:
 // these functions do file-system I/O.
 #pragma once
 

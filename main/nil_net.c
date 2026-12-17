@@ -31,6 +31,7 @@ static const char *TAG = "nil_net";
 #define RETRY_MIN_MS 2000
 #define RETRY_MAX_MS 60000
 #define AP_LIST_MAX  16
+#define PHONE_TRIES  3      // attempts for a network sent from the phone before reporting failure
 
 static nil_net_cb_t s_cb;
 static portMUX_TYPE s_mux = portMUX_INITIALIZER_UNLOCKED;
@@ -44,6 +45,8 @@ static volatile bool s_attempting;     // esp_wifi_connect() called, no result y
 static volatile bool s_online;
 static volatile bool s_reconnect;      // we disconnected on purpose: connect again at once
 static volatile bool s_phone_request;  // the phone asked for this attempt: report the result
+static volatile bool s_phone_failed;   // the network from the phone could not be joined
+static int s_phone_tries;
 
 // BLUFI (NimBLE host) state, owned by the application task except the flags.
 static wifi_config_t s_new_cfg;        // station config built from BLUFI messages
@@ -151,9 +154,16 @@ static void wifi_event(void *arg, esp_event_base_t base, int32_t id, void *data)
         if (s_reconnect) {
             s_reconnect = false;
             try_connect();
-        } else {
-            if (s_phone_request && s_phone) send_wifi_report(ESP_BLUFI_STA_CONN_FAIL);
+        } else if (s_phone_request && ++s_phone_tries < PHONE_TRIES) {
+            schedule_retry();
+        } else if (s_phone_request) {
+            // Give up on this network until the phone sends one again.
+            ESP_LOGW(TAG, "network from the phone failed %d times", s_phone_tries);
+            if (s_phone) send_wifi_report(ESP_BLUFI_STA_CONN_FAIL);
             s_phone_request = false;
+            s_phone_failed = true;
+            esp_timer_stop(s_retry);
+        } else {
             schedule_retry();
         }
         notify(NIL_NET_EVENT_STATUS);
@@ -172,6 +182,7 @@ static void ip_event(void *arg, esp_event_base_t base, int32_t id, void *data) {
     set_ip(ip);
     s_online = true;
     s_attempting = false;
+    s_phone_failed = false;
     s_retry_ms = RETRY_MIN_MS;
     ESP_LOGI(TAG, "online, ip %s", ip);
     if (s_phone_request && s_phone) send_wifi_report(ESP_BLUFI_STA_CONN_SUCCESS);
@@ -241,6 +252,8 @@ static void blufi_event(esp_blufi_cb_event_t event, esp_blufi_cb_param_t *param)
         refresh_config();
         s_retry_ms = RETRY_MIN_MS;
         s_phone_request = true;
+        s_phone_failed = false;
+        s_phone_tries = 0;
         connect_now();
         notify(NIL_NET_EVENT_STATUS);
         break;
@@ -403,6 +416,7 @@ void nil_net_status(nil_net_status_t *out) {
     out->provisioning = s_provisioning;
     out->phone = s_phone;
     out->provision_failed = s_provision_failed;
+    out->phone_failed = s_phone_failed;
     taskENTER_CRITICAL(&s_mux);
     memcpy(out->ssid, s_ssid, sizeof(out->ssid));
     memcpy(out->ip, s_ip, sizeof(out->ip));
@@ -453,6 +467,7 @@ void nil_net_forget(void) {
     if (!s_ready) return;
     s_configured = false;
     s_phone_request = false;
+    s_phone_failed = false;
     s_reconnect = false;
     esp_timer_stop(s_retry);
     esp_wifi_disconnect();

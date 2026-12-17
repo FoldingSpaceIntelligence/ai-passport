@@ -57,7 +57,7 @@ static void test_list_and_detail(void) {
     assert(nil_nav_key(&n, NIL_KEY_UP) == NIL_EFFECT_NONE);
     assert(nil_nav_key(&n, NIL_KEY_DOWN) == NIL_EFFECT_ACTION_MOVED && n.action == NIL_ACTION_BACK_15);
     assert(nil_nav_key(&n, NIL_KEY_DOWN) == NIL_EFFECT_ACTION_MOVED && n.action == NIL_ACTION_FORWARD_15);
-    assert(nil_nav_key(&n, NIL_KEY_DOWN) == NIL_EFFECT_ACTION_MOVED && n.action == NIL_ACTION_READ);
+    assert(nil_nav_key(&n, NIL_KEY_DOWN) == NIL_EFFECT_ACTION_MOVED && n.action == NIL_ACTION_SUMMARY);
 
     // The reader: UP/DOWN/OK turn pages, long keys other than OK do nothing.
     assert(nil_nav_key(&n, NIL_KEY_OK) == NIL_EFFECT_OPEN_READER && n.page == NIL_PAGE_READER);
@@ -67,7 +67,11 @@ static void test_list_and_detail(void) {
     assert(nil_nav_key(&n, NIL_KEY_UP_LONG) == NIL_EFFECT_NONE);
     assert(nil_nav_key(&n, NIL_KEY_DOWN_LONG) == NIL_EFFECT_NONE);
     assert(nil_nav_key(&n, NIL_KEY_OK_LONG) == NIL_EFFECT_CLOSE_READER && n.page == NIL_PAGE_DETAIL);
-    assert(n.action == NIL_ACTION_READ);
+    assert(n.action == NIL_ACTION_SUMMARY);
+
+    assert(nil_nav_key(&n, NIL_KEY_DOWN) == NIL_EFFECT_ACTION_MOVED && n.action == NIL_ACTION_TRANSCRIPT);
+    assert(nil_nav_key(&n, NIL_KEY_OK) == NIL_EFFECT_OPEN_READER && n.page == NIL_PAGE_READER);
+    assert(nil_nav_key(&n, NIL_KEY_OK_LONG) == NIL_EFFECT_CLOSE_READER && n.action == NIL_ACTION_TRANSCRIPT);
 
     assert(nil_nav_key(&n, NIL_KEY_DOWN) == NIL_EFFECT_ACTION_MOVED && n.action == NIL_ACTION_DELETE);
     assert(nil_nav_key(&n, NIL_KEY_DOWN) == NIL_EFFECT_NONE && n.action == NIL_ACTION_DELETE);

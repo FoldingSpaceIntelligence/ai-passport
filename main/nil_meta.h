@@ -1,8 +1,9 @@
 // main/nil_meta.h - per-recording metadata and list-row text (pure logic, host-tested).
 //
 // Each recording R0001.WAV has a 56-byte sidecar R0001.INF with its start time,
-// processing state and generated title. The transcript (R0001.TXT) and the
-// minutes plus transcript shown by the reader (R0001.DOC) are separate files.
+// upload state and generated title. The INF states form the persistent upload
+// queue: they live on the FAT partition, so work resumes after a power cut.
+// The minutes (R0001.SUM) and transcript (R0001.TXT) come back from the server.
 #pragma once
 
 #include <stdbool.h>
@@ -15,15 +16,18 @@
 
 typedef enum {
     NIL_META_RECORDING = 0,   // being written (or cut off by a reset)
-    NIL_META_PENDING,         // saved, waiting for transcription
-    NIL_META_TRANSCRIBED,     // transcript saved, waiting for the minutes
-    NIL_META_DONE,            // title and minutes saved (or no speech found)
+    NIL_META_PENDING,         // saved, queued for upload
+    NIL_META_UPLOADED,        // on the server, waiting for its title, minutes and transcript
+    NIL_META_DONE,            // title, minutes and transcript saved
+    NIL_META_FAILED,          // the server gave up processing it
+    NIL_META_GONE,            // deleted on the server; the local copy stays
+    NIL_META_STATE_COUNT,
 } nil_meta_state_t;
 
 typedef enum {
     NIL_STAGE_IDLE = 0,
-    NIL_STAGE_TRANSCRIBE,
-    NIL_STAGE_SUMMARIZE,
+    NIL_STAGE_UPLOAD,
+    NIL_STAGE_FETCH,
 } nil_stage_t;
 
 typedef struct {
@@ -47,7 +51,7 @@ void nil_meta_format_row(char *buf, size_t len, const struct tm *t, uint32_t sec
 
 // Processing status appended to the row, or NULL when nothing is pending.
 //   active/stage   the cloud worker is on this recording
-//   failed         the worker gave up on it until the next boot
+//   blocked        uploads are off until the next boot (no or rejected device token)
 //   configured     Wi-Fi credentials are saved; online: connected
-const char *nil_meta_status(uint8_t state, bool active, uint8_t stage, bool failed,
+const char *nil_meta_status(uint8_t state, bool active, uint8_t stage, bool blocked,
                             bool configured, bool online);

@@ -16,11 +16,11 @@ static size_t read_window(FILE *f, uint32_t offset, char *buf, bool *at_end) {
     return n;
 }
 
-bool nil_reader_open(nil_reader_t *r, uint16_t id, int max_width, int max_lines,
+bool nil_reader_open(nil_reader_t *r, uint16_t id, const char *ext, int max_width, int max_lines,
                      nil_text_width_t width, void *ctx) {
     memset(r, 0, sizeof(*r));
     char path[32];
-    nil_store_side_path(id, "DOC", path, sizeof(path));
+    nil_store_side_path(id, ext, path, sizeof(path));
     FILE *f = fopen(path, "rb");
     if (!f) return false;
     char *buf = malloc(WINDOW_BYTES);
@@ -45,6 +45,7 @@ bool nil_reader_open(nil_reader_t *r, uint16_t id, int max_width, int max_lines,
         return false;
     }
     r->id = id;
+    strlcpy(r->ext, ext, sizeof(r->ext));
     r->max_width = max_width;
     r->max_lines = max_lines;
     r->width = width;
@@ -61,7 +62,7 @@ bool nil_reader_render(const nil_reader_t *r, char *out, size_t size) {
     out[0] = '\0';
     if (!r->starts || r->page >= r->pages) return false;
     char path[32];
-    nil_store_side_path(r->id, "DOC", path, sizeof(path));
+    nil_store_side_path(r->id, r->ext, path, sizeof(path));
     FILE *f = fopen(path, "rb");
     char *buf = malloc(WINDOW_BYTES);
     bool ok = f && buf;

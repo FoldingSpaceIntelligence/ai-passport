@@ -120,9 +120,6 @@ run_static_checks() {
             tests/test_nil_json.c main/nil_json.c -o "${test_dir}/test_nil_json"
         "${test_dir}/test_nil_json"
         "${CC:-cc}" -std=c11 -Wall -Wextra -Werror -Imain \
-            tests/test_nil_b64.c main/nil_b64.c -o "${test_dir}/test_nil_b64"
-        "${test_dir}/test_nil_b64"
-        "${CC:-cc}" -std=c11 -Wall -Wextra -Werror -Imain \
             tests/test_nil_text.c main/nil_text.c -o "${test_dir}/test_nil_text"
         "${test_dir}/test_nil_text"
         "${CC:-cc}" -std=c11 -Wall -Wextra -Werror -Imain \

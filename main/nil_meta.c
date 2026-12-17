@@ -34,7 +34,7 @@ bool nil_meta_decode(const uint8_t *in, size_t len, nil_meta_t *m) {
     m->epoch = get_u32(in + 4);
     m->boot_id = get_u32(in + 8);
     m->uptime_s = get_u32(in + 12);
-    m->state = in[16] <= NIL_META_DONE ? in[16] : NIL_META_PENDING;
+    m->state = in[16] < NIL_META_STATE_COUNT ? in[16] : NIL_META_PENDING;
     memcpy(m->title, in + 20, NIL_META_TITLE_MAX);
     m->title[NIL_META_TITLE_MAX - 1] = '\0';
     return true;
@@ -95,12 +95,18 @@ void nil_meta_format_row(char *buf, size_t len, const struct tm *t, uint32_t sec
     snprintf(buf, len, "%s · %s", when, dur);
 }
 
-const char *nil_meta_status(uint8_t state, bool active, uint8_t stage, bool failed,
+const char *nil_meta_status(uint8_t state, bool active, uint8_t stage, bool blocked,
                             bool configured, bool online) {
-    if (state == NIL_META_DONE) return NULL;
-    if (active) return stage == NIL_STAGE_SUMMARIZE ? "生成纪要" : "转写中";
-    if (failed) return "处理失败";
+    if (active) return stage == NIL_STAGE_FETCH ? "取回结果" : "上传中";
+    switch ((nil_meta_state_t)state) {
+    case NIL_META_DONE:     return NULL;
+    case NIL_META_FAILED:   return "处理失败";
+    case NIL_META_GONE:     return "云端已删除";
+    case NIL_META_UPLOADED: return "云端处理中";
+    default:                break;
+    }
+    if (blocked) return "无法上传";
     if (!configured) return "待配网";
     if (!online) return "待联网";
-    return "排队中";
+    return "等待上传";
 }

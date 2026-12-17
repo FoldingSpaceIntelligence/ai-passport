@@ -2,8 +2,7 @@
 //
 // nil_json_pick_t reads a JSON document in chunks of any size and passes the
 // decoded value of one string field to a sink without holding the document in
-// memory: the speech service answers 30 minutes of audio with about 1 MB of
-// word timings after the text we need. The field is named by a key path from
+// memory. The field is named by a key path from
 // the root. Arrays are transparent, so {"choices", "message", "content"} matches
 // choices[0].message.content. Only the first match is reported.
 #pragma once

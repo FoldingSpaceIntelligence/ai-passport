@@ -3,7 +3,6 @@ idf_component_register(
          "nil_audio.c"
          "nil_avatar.c"
          "nil_avatar_clip.c"
-         "nil_b64.c"
          "nil_backlight.c"
          "nil_blufi_security.c"
          "nil_cloud.c"

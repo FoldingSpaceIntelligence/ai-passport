@@ -45,6 +45,7 @@ static const char *TAG = "nil_passport";
 #define BACKLIGHT_IDLE_MS 30000
 #define BACKLIGHT_POLL_MS 250
 #define NET_IDLE_MS       (10 * 60 * 1000)   // close Wi-Fi setup when no phone came
+#define NET_MAX_MS        (20 * 60 * 1000)   // and in any case after this long
 #define NVS_NAMESPACE "nil"
 #define NVS_KEY_LEVEL "bl_level"
 #define NVS_KEY_SETUP "setup"
@@ -226,23 +227,39 @@ static void run_action(void) {
 }
 
 // ---------------------------------------------------------------- reader
+static const char *reader_title(void) {
+    return s_nav.action == NIL_ACTION_TRANSCRIPT ? "转写" : "纪要";
+}
+
 static void show_reader_page(void) {
     nil_reader_render(&s_reader, s_page_text, sizeof(s_page_text));
-    nil_ui_show_reader(s_page_text, s_reader.page, s_reader.pages);
+    nil_ui_show_reader(reader_title(), s_page_text, s_reader.page, s_reader.pages);
+}
+
+// Why a recording has no minutes or transcript to show yet.
+static const char *missing_text(const nil_clip_t *clip) {
+    switch ((nil_meta_state_t)clip->state) {
+    case NIL_META_UPLOADED: return "云端正在处理，\n完成后会自动取回。";
+    case NIL_META_FAILED:   return "云端处理失败。";
+    case NIL_META_GONE:     return "这条录音已在云端删除。";
+    case NIL_META_DONE:     return "没有内容。";
+    default:
+        return nil_cloud_blocked() ? "无法上传：\n设备令牌缺失或无效。"
+                                   : "还没有上传。\n联网后会自动上传并生成。";
+    }
 }
 
 static void open_reader(void) {
     const nil_clip_t *clip = open_clip();
     nil_reader_close(&s_reader);
     if (!clip || !bsp_lvgl_lock(LOCK_MS * 4)) return;
+    const char *ext = s_nav.action == NIL_ACTION_TRANSCRIPT ? "TXT" : "SUM";
     // The layout reads the reader font, so it runs under the LVGL lock.
-    if (nil_reader_open(&s_reader, clip->id, NIL_UI_READER_WIDTH, NIL_UI_READER_LINES,
+    if (nil_reader_open(&s_reader, clip->id, ext, NIL_UI_READER_WIDTH, NIL_UI_READER_LINES,
                         nil_ui_reader_width, NULL)) {
         show_reader_page();
-    } else if (nil_cloud_failed(clip->id)) {
-        nil_ui_show_reader("处理失败。\nWi-Fi 重新连接或重启后会再试。", 0, 0);
     } else {
-        nil_ui_show_reader("还没有纪要和转写。\n联网后会自动生成。", 0, 0);
+        nil_ui_show_reader(reader_title(), missing_text(clip), 0, 0);
     }
     bsp_lvgl_unlock();
 }
@@ -393,8 +410,7 @@ static void handle_net(nil_net_event_t ev) {
         nil_cloud_time_synced();
     } else {
         bool online = nil_net_online();
-        // A new connection gives recordings skipped after failures another chance.
-        if (online && !s_was_online) nil_cloud_retry_failed();
+        if (online != s_was_online) nil_cloud_net_changed(online);
         s_was_online = online;
     }
     if (bsp_lvgl_lock(LOCK_MS)) {
@@ -410,7 +426,10 @@ static void check_net_idle(void) {
     if (s_nav.page != NIL_PAGE_NET) return;
     nil_net_status_t st;
     nil_net_status(&st);
-    if (!st.phone && now_ms() - s_backlight.last_key_ms >= NET_IDLE_MS) handle_key(NIL_KEY_OK_LONG);
+    if ((!st.phone && now_ms() - s_backlight.last_key_ms >= NET_IDLE_MS) ||
+        (s_setup_mode && now_ms() >= NET_MAX_MS)) {
+        handle_key(NIL_KEY_OK_LONG);
+    }
 }
 
 // ---------------------------------------------------------------- tasks and callbacks

@@ -1,7 +1,6 @@
-// main/nil_cloud.c - see nil_cloud.h.
+// main/nil_cloud.c - see nil_cloud.h. API: nil-passport-backend docs/openapi.json.
 #include "nil_cloud.h"
 #include "nil_audio.h"
-#include "nil_b64.h"
 #include "nil_json.h"
 #include "nil_meta.h"
 #include "nil_net.h"
@@ -11,17 +10,11 @@
 #if __has_include("nil_secrets.h")
 #include "nil_secrets.h"
 #endif
-#ifndef NIL_VOLC_API_KEY
-#define NIL_VOLC_API_KEY ""
+#ifndef NIL_API_BASE_URL
+#define NIL_API_BASE_URL ""
 #endif
-#ifndef NIL_LLM_BASE_URL
-#define NIL_LLM_BASE_URL ""
-#endif
-#ifndef NIL_LLM_API_KEY
-#define NIL_LLM_API_KEY ""
-#endif
-#ifndef NIL_LLM_MODEL
-#define NIL_LLM_MODEL ""
+#ifndef NIL_DEVICE_TOKEN
+#define NIL_DEVICE_TOKEN ""
 #endif
 
 #include "esp_crt_bundle.h"
@@ -36,52 +29,55 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
-#include <strings.h>
 #include <sys/stat.h>
 #include <unistd.h>
 
 static const char *TAG = "nil_cloud";
 
-#define ASR_URL          "https://openspeech.bytedance.com/api/v3/auc/bigmodel/recognize/flash"
-#define ASR_RESOURCE     "volc.seedasr.auc"
-#define ASR_SILENCE      "20000003"            // X-Api-Status-Code for audio without speech
-#define ASR_TIMEOUT_MS   120000
-#define LLM_URL          NIL_LLM_BASE_URL "/chat/completions"
-#define LLM_TIMEOUT_MS   90000
-#define LLM_MAX_TOKENS   2000                  // reasoning models think before answering
-#define POLL_MS          60000
-#define RETRY_MIN_MS     30000
-#define RETRY_MAX_MS     (30 * 60 * 1000)
-#define MAX_REJECTS      3
-#define MAX_FAILED       16
-#define READ_CHUNK       1536                  // whole Base64 groups
-#define TEXT_CHUNK       512
-#define CONTENT_MAX      4096
-#define SUMMARY_MAX      3072
-#define TITLE_MAX        96
-#define MIN_AUDIO_BYTES  (NIL_STORE_BYTES_PER_SEC / 2)
-#define TASK_STACK       8192
+#define HTTP_TIMEOUT_MS   30000
+#define CHUNK             2048
+#define BODY_MAX          768
+#define URL_MAX           192
+#define KEY_MAX           32
+#define POLL_FIRST_MS     4000
+#define POLL_MAX_MS       120000
+#define FAILED_RECHECK_MS (60 * 60 * 1000)   // the server may have been told to retry
+#define RETRY_MIN_MS      15000
+#define RETRY_MAX_MS      (30 * 60 * 1000)
+#define IDLE_MS           60000
+#define TIME_WAIT_MS      60000              // after going online, wait this long for SNTP
+#define TASK_STACK        8192
 
-static const char SYSTEM_PROMPT[] =
-    "你是录音纪要助手。根据用户给出的录音转写，只输出一个 JSON 对象，不要代码块，不要其他文字。"
-    "格式：{\"title\":\"不超过8个汉字的短标题\",\"summary\":\"纪要\"}。"
-    "纪要先用一句话概括，再分条列出要点和待办，每条单独一行并以「- 」开头，总共不超过300字。";
+typedef enum {
+    RES_OK = 0,
+    RES_RETRY,      // network or server trouble: try again later
+    RES_AUTH,       // the token was refused
+    RES_MISSING,    // the server does not know the recording
+    RES_GONE,       // deleted on the server
+    RES_REJECTED,   // the server will never accept this upload
+} result_t;
 
 static nil_cloud_cb_t s_cb;
 static TaskHandle_t s_task;
 static volatile uint16_t s_active_id;
 static volatile uint8_t s_active_stage;
 static volatile bool s_time_fix;
-static volatile bool s_clear_failed;
-static uint16_t s_failed[MAX_FAILED];
-static int s_failed_count;
-static uint16_t s_reject_id;
-static int s_rejects;
+static volatile bool s_blocked;
+static volatile bool s_net_up;
+static volatile uint32_t s_online_since;
+static volatile bool s_net_reset;
 static uint32_t s_retry_ms = RETRY_MIN_MS;
 static uint32_t s_retry_at;
+static uint32_t s_poll_ms = POLL_FIRST_MS;
+static uint32_t s_poll_at;
+static uint32_t s_failed_check_at;
 
 static uint32_t now_ms(void) {
     return (uint32_t)(esp_timer_get_time() / 1000);
+}
+
+static bool due(uint32_t at) {
+    return (int32_t)(now_ms() - at) >= 0;
 }
 
 static void emit(void) {
@@ -94,10 +90,6 @@ static void set_activity(uint16_t id, uint8_t stage) {
     emit();
 }
 
-static bool keys_ok(void) {
-    return NIL_VOLC_API_KEY[0] && NIL_LLM_API_KEY[0] && NIL_LLM_BASE_URL[0] && NIL_LLM_MODEL[0];
-}
-
 static bool wav_exists(uint16_t id) {
     char path[32];
     struct stat st;
@@ -106,7 +98,7 @@ static bool wav_exists(uint16_t id) {
 }
 
 static void remove_sidecars(uint16_t id) {
-    static const char *const EXT[] = { "INF", "TXT", "DOC" };
+    static const char *const EXT[] = { "INF", "SUM", "TXT", "TMP" };
     char path[32];
     for (size_t i = 0; i < sizeof(EXT) / sizeof(EXT[0]); i++) {
         nil_store_side_path(id, EXT[i], path, sizeof(path));
@@ -114,34 +106,45 @@ static void remove_sidecars(uint16_t id) {
     }
 }
 
-// ---------------------------------------------------------------- HTTP helpers
-typedef struct {
-    char api_status[16];
-} http_ctx_t;
-
-static esp_err_t on_http_event(esp_http_client_event_t *e) {
-    http_ctx_t *ctx = e->user_data;
-    if (e->event_id == HTTP_EVENT_ON_HEADER && ctx && e->header_key && e->header_value &&
-        strcasecmp(e->header_key, "X-Api-Status-Code") == 0) {
-        strlcpy(ctx->api_status, e->header_value, sizeof(ctx->api_status));
-    }
-    return ESP_OK;
+// Stable server-side name of one recording: number, boot and start uptime, so
+// a number reused after a deletion still gets a new key.
+static void upload_key(uint16_t id, const nil_meta_t *m, char out[KEY_MAX]) {
+    snprintf(out, KEY_MAX, "%04u-%08lx-%lx", id, (unsigned long)m->boot_id,
+             (unsigned long)m->uptime_s);
 }
 
-static esp_http_client_handle_t http_open(const char *url, int timeout_ms, http_ctx_t *ctx) {
+// ---------------------------------------------------------------- HTTP
+static esp_http_client_handle_t http_open(const char *key, const char *suffix,
+                                          esp_http_client_method_t method) {
+    char url[URL_MAX];
+    snprintf(url, sizeof(url), "%s/device/recordings/%s%s", NIL_API_BASE_URL, key, suffix);
     esp_http_client_config_t cfg = {
         .url = url,
-        .method = HTTP_METHOD_POST,
-        .timeout_ms = timeout_ms,
+        .method = method,
+        .timeout_ms = HTTP_TIMEOUT_MS,
         .crt_bundle_attach = esp_crt_bundle_attach,
-        .event_handler = on_http_event,
-        .user_data = ctx,
-        .buffer_size = 2048,
+        .buffer_size = 1536,
         .buffer_size_tx = 1024,
     };
     esp_http_client_handle_t c = esp_http_client_init(&cfg);
-    if (c) esp_http_client_set_header(c, "Content-Type", "application/json");
+    if (c) esp_http_client_set_header(c, "Authorization", "Bearer " NIL_DEVICE_TOKEN);
     return c;
+}
+
+static result_t classify(int status) {
+    switch (status) {
+    case 200:
+    case 201: return RES_OK;
+    case 401:
+    case 403: return RES_AUTH;
+    case 404: return RES_MISSING;
+    case 410: return RES_GONE;
+    case 409:
+    case 413:
+    case 415:
+    case 422: return RES_REJECTED;
+    default:  return RES_RETRY;
+    }
 }
 
 static bool write_all(esp_http_client_handle_t c, const char *data, size_t len) {
@@ -154,24 +157,91 @@ static bool write_all(esp_http_client_handle_t c, const char *data, size_t len) 
     return true;
 }
 
-// Log the start of an error body to explain a rejection (no secrets in it).
-static void log_rejection(esp_http_client_handle_t c, const char *what, int status, const char *api) {
-    char body[200];
-    int n = esp_http_client_read(c, body, sizeof(body) - 1);
-    body[n > 0 ? n : 0] = '\0';
-    ESP_LOGE(TAG, "%s rejected: HTTP %d %s %s", what, status, api ? api : "", body);
+// Read the (short) body into buf; returns its length.
+static int read_body(esp_http_client_handle_t c, char *buf, int size) {
+    int len = 0;
+    while (len < size - 1) {
+        int n = esp_http_client_read(c, buf + len, size - 1 - len);
+        if (n <= 0) break;
+        len += n;
+    }
+    buf[len] = '\0';
+    return len;
 }
 
-static void request_id(char out[37]) {
-    uint8_t r[16];
-    esp_fill_random(r, sizeof(r));
-    r[6] = (r[6] & 0x0F) | 0x40;
-    r[8] = (r[8] & 0x3F) | 0x80;
-    snprintf(out, 37, "%02x%02x%02x%02x-%02x%02x-%02x%02x-%02x%02x-%02x%02x%02x%02x%02x%02x",
-             r[0], r[1], r[2], r[3], r[4], r[5], r[6], r[7], r[8], r[9], r[10], r[11], r[12],
-             r[13], r[14], r[15]);
+static unsigned free_heap(void) {
+    return (unsigned)heap_caps_get_free_size(MALLOC_CAP_8BIT | MALLOC_CAP_INTERNAL);
 }
 
+static void pick(const char *json, size_t len, const char *field, char *out, size_t size);
+
+// ---------------------------------------------------------------- upload
+static result_t upload(uint16_t id, const nil_meta_t *m, const char *key) {
+    char wav[32];
+    nil_store_path(id, wav, sizeof(wav));
+    struct stat st;
+    if (stat(wav, &st) != 0) return RES_MISSING;
+    uint32_t data = st.st_size > NIL_WAV_HEADER_BYTES ? (uint32_t)(st.st_size - NIL_WAV_HEADER_BYTES) : 0;
+    data -= data % 2;
+
+    result_t r = RES_RETRY;
+    FILE *f = fopen(wav, "rb");
+    char *buf = malloc(CHUNK);
+    esp_http_client_handle_t c = http_open(key, "", HTTP_METHOD_PUT);
+    if (!f || !buf || !c) goto done;
+    char num[8], when[16];
+    snprintf(num, sizeof(num), "%u", id);
+    snprintf(when, sizeof(when), "%lu", (unsigned long)m->epoch);
+    esp_http_client_set_header(c, "Content-Type", "audio/wav");
+    esp_http_client_set_header(c, "X-Recording-Number", num);
+    esp_http_client_set_header(c, "X-Recorded-At", when);
+
+    // The header is rebuilt from the file size, so a recording cut off by a
+    // reset (header never finalised) still uploads as valid audio.
+    uint32_t t0 = now_ms();
+    if (esp_http_client_open(c, (int)(NIL_WAV_HEADER_BYTES + data)) != ESP_OK) goto done;
+    uint8_t header[NIL_WAV_HEADER_BYTES];
+    nil_wav_header(header, data, NIL_STORE_SAMPLE_RATE, 16, 1);
+    if (!write_all(c, (const char *)header, sizeof(header))) goto done;
+    if (fseek(f, NIL_WAV_HEADER_BYTES, SEEK_SET) != 0) goto done;
+    for (uint32_t left = data; left > 0;) {
+        size_t k = left < CHUNK ? left : CHUNK;
+        if (fread(buf, 1, k, f) != k) goto done;
+        if (!write_all(c, buf, k)) goto done;
+        left -= (uint32_t)k;
+    }
+    fclose(f);
+    f = NULL;
+    if (esp_http_client_fetch_headers(c) < 0) goto done;
+    int status = esp_http_client_get_status_code(c);
+    // 409: the key already holds other audio; follow what the server has.
+    r = status == 409 ? RES_OK : classify(status);
+    if (r == RES_OK && status != 409) {
+        // Anything else answering 200 (a proxy page, a captive portal) is not the backend.
+        char state[16];
+        int n = read_body(c, buf, CHUNK);
+        pick(buf, (size_t)n, "status", state, sizeof(state));
+        if (!state[0]) {
+            ESP_LOGW(TAG, "R%04u upload answered without a status; is the backend deployed?", id);
+            r = RES_RETRY;
+        }
+    }
+    if (r == RES_OK) {
+        ESP_LOGI(TAG, "R%04u uploaded: %u KB in %u ms (HTTP %d)", id, (unsigned)(data / 1024),
+                 (unsigned)(now_ms() - t0), status);
+    } else {
+        read_body(c, buf, 160);
+        ESP_LOGW(TAG, "R%04u upload refused: HTTP %d %s", id, status, buf);
+    }
+
+done:
+    if (f) fclose(f);
+    if (c) esp_http_client_cleanup(c);
+    free(buf);
+    return r;
+}
+
+// ---------------------------------------------------------------- results
 typedef struct {
     char *buf;
     size_t size;
@@ -187,334 +257,154 @@ static void strbuf_sink(void *ctx, const char *data, size_t len) {
     s->buf[s->len] = '\0';
 }
 
-typedef struct {
-    FILE *f;
-    size_t written;
-    bool failed;
-} filesink_t;
-
-static void file_sink(void *ctx, const char *data, size_t len) {
-    filesink_t *s = ctx;
-    if (s->failed) return;
-    if (fwrite(data, 1, len, s->f) != len) s->failed = true;
-    s->written += len;
+static void pick(const char *json, size_t len, const char *field, char *out, size_t size) {
+    const char *path[] = { field };
+    strbuf_t sb = { .buf = out, .size = size };
+    out[0] = '\0';
+    nil_json_pick_t p;
+    nil_json_pick_init(&p, path, 1, strbuf_sink, &sb);
+    nil_json_pick_feed(&p, json, len);
 }
 
-// ---------------------------------------------------------------- speech recognition
-// Upload the recording and save result.text as R####.TXT. ESP_ERR_INVALID_RESPONSE
-// means the service answered but refused or garbled the request.
-static esp_err_t transcribe(uint16_t id, bool *empty) {
-    static const char HEAD[] =
-        "{\"user\":{\"uid\":\"nil-passport\"},\"audio\":{\"format\":\"wav\",\"data\":\"";
-    static const char TAIL[] =
-        "\"},\"request\":{\"model_name\":\"bigmodel\",\"enable_itn\":true,\"enable_punc\":true}}";
-    *empty = false;
-    char wav[32], txt[32];
-    nil_store_path(id, wav, sizeof(wav));
-    nil_store_side_path(id, "TXT", txt, sizeof(txt));
-    struct stat st;
-    if (stat(wav, &st) != 0) return ESP_ERR_NOT_FOUND;
-    uint32_t data = st.st_size > NIL_WAV_HEADER_BYTES ? (uint32_t)(st.st_size - NIL_WAV_HEADER_BYTES) : 0;
-    data -= data % 2;
-    if (data < MIN_AUDIO_BYTES) {
-        *empty = true;
-        return ESP_OK;
-    }
-
-    esp_err_t err = ESP_FAIL;
-    http_ctx_t ctx = { 0 };
-    FILE *f = fopen(wav, "rb");
-    uint8_t *in = malloc(READ_CHUNK);
-    char *out = malloc(nil_b64_len(READ_CHUNK) + 4);
-    esp_http_client_handle_t c = http_open(ASR_URL, ASR_TIMEOUT_MS, &ctx);
-    FILE *t = NULL;
-    if (!f || !in || !out || !c) {
-        err = ESP_ERR_NO_MEM;
-        goto done;
-    }
-    char rid[37];
-    request_id(rid);
-    esp_http_client_set_header(c, "X-Api-Key", NIL_VOLC_API_KEY);
-    esp_http_client_set_header(c, "X-Api-Resource-Id", ASR_RESOURCE);
-    esp_http_client_set_header(c, "X-Api-Request-Id", rid);
-    esp_http_client_set_header(c, "X-Api-Sequence", "-1");
-
-    // The WAV header is rebuilt from the file size, so a recording cut off by a
-    // reset (header never finalised) is still sent as valid audio.
-    size_t total = strlen(HEAD) + nil_b64_len(NIL_WAV_HEADER_BYTES + data) + strlen(TAIL);
-    uint32_t t0 = now_ms();
-    if (esp_http_client_open(c, (int)total) != ESP_OK) goto done;
-    nil_b64_t b;
-    nil_b64_init(&b);
-    uint8_t header[NIL_WAV_HEADER_BYTES];
-    nil_wav_header(header, data, NIL_STORE_SAMPLE_RATE, 16, 1);
-    if (!write_all(c, HEAD, strlen(HEAD))) goto done;
-    if (!write_all(c, out, nil_b64_feed(&b, header, sizeof(header), out))) goto done;
-    if (fseek(f, NIL_WAV_HEADER_BYTES, SEEK_SET) != 0) goto done;
-    for (uint32_t left = data; left > 0;) {
-        size_t k = left < READ_CHUNK ? left : READ_CHUNK;
-        if (fread(in, 1, k, f) != k) goto done;
-        if (!write_all(c, out, nil_b64_feed(&b, in, k, out))) goto done;
-        left -= (uint32_t)k;
-    }
-    if (!write_all(c, out, nil_b64_finish(&b, out))) goto done;
-    if (!write_all(c, TAIL, strlen(TAIL))) goto done;
-    fclose(f);
-    f = NULL;
-
-    if (esp_http_client_fetch_headers(c) < 0) goto done;
-    int status = esp_http_client_get_status_code(c);
-    if (strcmp(ctx.api_status, ASR_SILENCE) == 0) {
-        *empty = true;
-        err = ESP_OK;
-        goto done;
-    }
-    if (status != 200) {
-        log_rejection(c, "speech", status, ctx.api_status);
-        err = ESP_ERR_INVALID_RESPONSE;
-        goto done;
-    }
-    t = fopen(txt, "wb");
-    if (!t) goto done;
-    filesink_t sink = { .f = t };
-    const char *path[] = { "result", "text" };
-    nil_json_pick_t pick;
-    nil_json_pick_init(&pick, path, 2, file_sink, &sink);
-    nil_json_result_t r = NIL_JSON_RUNNING;
-    while (r == NIL_JSON_RUNNING) {
-        int n = esp_http_client_read(c, out, (int)nil_b64_len(READ_CHUNK));
-        if (n < 0) goto done;
-        if (n == 0) break;
-        r = nil_json_pick_feed(&pick, out, (size_t)n);
-    }
-    if (fclose(t) != 0) sink.failed = true;
-    t = NULL;
-    if (r != NIL_JSON_FOUND) {
-        ESP_LOGE(TAG, "speech answer has no text (%d, api %s)", (int)r, ctx.api_status);
-        err = r == NIL_JSON_RUNNING ? ESP_FAIL : ESP_ERR_INVALID_RESPONSE;
-        goto done;
-    }
-    if (sink.failed) goto done;
-    *empty = sink.written == 0;
-    err = ESP_OK;
-    ESP_LOGI(TAG, "R%04u transcribed: %u s audio, %u bytes text, %u ms", id,
-             (unsigned)(data / NIL_STORE_BYTES_PER_SEC), (unsigned)sink.written,
-             (unsigned)(now_ms() - t0));
-
-done:
-    if (t) fclose(t);
-    if (f) fclose(f);
-    if (c) esp_http_client_cleanup(c);
-    free(in);
-    free(out);
-    return err;
-}
-
-// ---------------------------------------------------------------- minutes
-static esp_err_t summarize(uint16_t id, char *title, size_t title_size, char *summary,
-                           size_t summary_size) {
-    static const char USER_HEAD[] = "\"},{\"role\":\"user\",\"content\":\"转写：";
-    static const char TAIL[] = "\"}]}";
-    title[0] = summary[0] = '\0';
-    char txt[32];
-    nil_store_side_path(id, "TXT", txt, sizeof(txt));
-    FILE *f = fopen(txt, "rb");
-    if (!f) return ESP_ERR_NOT_FOUND;
-    esp_err_t err = ESP_FAIL;
-    http_ctx_t ctx = { 0 };
-    char *chunk = malloc(TEXT_CHUNK);
-    char *esc = malloc(TEXT_CHUNK * 6);
-    char *head = NULL;
-    char *content = malloc(CONTENT_MAX);
-    esp_http_client_handle_t c = NULL;
-    if (!chunk || !esc || !content) {
-        err = ESP_ERR_NO_MEM;
-        goto done;
-    }
-
-    size_t text_len = 0;
-    for (size_t n; (n = fread(chunk, 1, TEXT_CHUNK, f)) > 0;) text_len += nil_json_escaped_len(chunk, n);
-    rewind(f);
-    size_t sys_len = nil_json_escaped_len(SYSTEM_PROMPT, strlen(SYSTEM_PROMPT));
-    static const char HEAD_FMT[] =
-        "{\"model\":\"%s\",\"max_tokens\":%d,\"stream\":false,"
-        "\"messages\":[{\"role\":\"system\",\"content\":\"";
-    size_t head_size = sizeof(HEAD_FMT) + strlen(NIL_LLM_MODEL) + 16 + sys_len;
-    head = malloc(head_size);
-    if (!head) {
-        err = ESP_ERR_NO_MEM;
-        goto done;
-    }
-    int head_len = snprintf(head, head_size, HEAD_FMT, NIL_LLM_MODEL, LLM_MAX_TOKENS);
-    head_len += (int)nil_json_escape(SYSTEM_PROMPT, strlen(SYSTEM_PROMPT), head + head_len);
-
-    c = http_open(LLM_URL, LLM_TIMEOUT_MS, &ctx);
-    if (!c) {
-        err = ESP_ERR_NO_MEM;
-        goto done;
-    }
-    esp_http_client_set_header(c, "Authorization", "Bearer " NIL_LLM_API_KEY);
-    size_t total = (size_t)head_len + strlen(USER_HEAD) + text_len + strlen(TAIL);
-    uint32_t t0 = now_ms();
-    if (esp_http_client_open(c, (int)total) != ESP_OK) goto done;
-    if (!write_all(c, head, (size_t)head_len) || !write_all(c, USER_HEAD, strlen(USER_HEAD))) goto done;
-    for (size_t n; (n = fread(chunk, 1, TEXT_CHUNK, f)) > 0;) {
-        if (!write_all(c, esc, nil_json_escape(chunk, n, esc))) goto done;
-    }
-    if (!write_all(c, TAIL, strlen(TAIL))) goto done;
-
-    if (esp_http_client_fetch_headers(c) < 0) goto done;
-    int status = esp_http_client_get_status_code(c);
-    if (status != 200) {
-        log_rejection(c, "minutes", status, NULL);
-        err = ESP_ERR_INVALID_RESPONSE;
-        goto done;
-    }
-    strbuf_t got = { .buf = content, .size = CONTENT_MAX };
-    content[0] = '\0';
-    const char *path[] = { "choices", "message", "content" };
-    nil_json_pick_t pick;
-    nil_json_pick_init(&pick, path, 3, strbuf_sink, &got);
-    nil_json_result_t r = NIL_JSON_RUNNING;
-    while (r == NIL_JSON_RUNNING) {
-        int n = esp_http_client_read(c, esc, TEXT_CHUNK * 6);
-        if (n < 0) goto done;
-        if (n == 0) break;
-        r = nil_json_pick_feed(&pick, esc, (size_t)n);
-    }
-    if (r != NIL_JSON_FOUND || got.len == 0) {
-        ESP_LOGE(TAG, "minutes answer has no content (%d)", (int)r);
-        err = r == NIL_JSON_RUNNING ? ESP_FAIL : ESP_ERR_INVALID_RESPONSE;
-        goto done;
-    }
-
-    // The content should be {"title":...,"summary":...}, possibly inside a code fence.
-    const char *obj = strchr(content, '{');
-    if (obj) {
-        const char *tpath[] = { "title" };
-        const char *spath[] = { "summary" };
-        strbuf_t tb = { .buf = title, .size = title_size };
-        strbuf_t sb = { .buf = summary, .size = summary_size };
-        nil_json_pick_init(&pick, tpath, 1, strbuf_sink, &tb);
-        nil_json_pick_feed(&pick, obj, strlen(obj));
-        nil_json_pick_init(&pick, spath, 1, strbuf_sink, &sb);
-        nil_json_pick_feed(&pick, obj, strlen(obj));
-    }
-    if (summary[0] == '\0') strlcpy(summary, content, summary_size);
-    err = ESP_OK;
-    ESP_LOGI(TAG, "R%04u minutes: %u bytes, %u ms", id, (unsigned)strlen(summary),
-             (unsigned)(now_ms() - t0));
-
-done:
-    if (c) esp_http_client_cleanup(c);
-    fclose(f);
-    free(chunk);
-    free(esc);
-    free(head);
-    free(content);
-    return err;
-}
-
-// Minutes, then the transcript (when there is one), for the reader.
-static esp_err_t write_doc(uint16_t id, const char *summary, bool transcript) {
-    char doc[32], txt[32];
-    nil_store_side_path(id, "DOC", doc, sizeof(doc));
-    nil_store_side_path(id, "TXT", txt, sizeof(txt));
-    FILE *out = fopen(doc, "wb");
-    if (!out) return ESP_FAIL;
-    bool ok = fputs("【纪要】\n", out) >= 0 && fputs(summary, out) >= 0;
-    FILE *in = transcript ? fopen(txt, "rb") : NULL;
-    if (in) {
-        char buf[TEXT_CHUNK];
-        ok = ok && fputs("\n\n【转写】\n", out) >= 0;
-        for (size_t n; ok && (n = fread(buf, 1, sizeof(buf), in)) > 0;) {
-            ok = fwrite(buf, 1, n, out) == n;
+// Server state of one recording: status ("uploaded" ... "done", "failed") and title.
+static result_t get_state(const char *key, char *status, size_t ssize, char *title, size_t tsize) {
+    status[0] = title[0] = '\0';
+    char *body = malloc(BODY_MAX);
+    esp_http_client_handle_t c = http_open(key, "", HTTP_METHOD_GET);
+    result_t r = RES_RETRY;
+    int code = -1;
+    if (body && c && esp_http_client_open(c, 0) == ESP_OK && esp_http_client_fetch_headers(c) >= 0) {
+        code = esp_http_client_get_status_code(c);
+        r = classify(code);
+        if (r == RES_OK) {
+            int n = read_body(c, body, BODY_MAX);
+            pick(body, (size_t)n, "status", status, ssize);
+            pick(body, (size_t)n, "title", title, tsize);
+            if (!status[0]) r = RES_RETRY;
         }
-        fclose(in);
     }
-    ok = fclose(out) == 0 && ok;
-    return ok ? ESP_OK : ESP_FAIL;
+    if (r == RES_RETRY) ESP_LOGW(TAG, "%s: state check failed (HTTP %d)", key, code);
+    if (c) esp_http_client_cleanup(c);
+    free(body);
+    return r;
+}
+
+// Save /summary or /transcript as a sidecar, replacing it only when complete.
+static result_t download(uint16_t id, const char *key, const char *suffix, const char *ext) {
+    char tmp[32], path[32];
+    nil_store_side_path(id, "TMP", tmp, sizeof(tmp));
+    nil_store_side_path(id, ext, path, sizeof(path));
+    char *buf = malloc(CHUNK);
+    esp_http_client_handle_t c = http_open(key, suffix, HTTP_METHOD_GET);
+    FILE *f = NULL;
+    result_t r = RES_RETRY;
+    if (!buf || !c || esp_http_client_open(c, 0) != ESP_OK || esp_http_client_fetch_headers(c) < 0) {
+        goto done;
+    }
+    r = classify(esp_http_client_get_status_code(c));
+    if (r != RES_OK) goto done;
+    r = RES_RETRY;
+    f = fopen(tmp, "wb");
+    if (!f) goto done;
+    for (;;) {
+        int n = esp_http_client_read(c, buf, CHUNK);
+        if (n < 0) goto done;
+        if (n == 0) break;
+        if (fwrite(buf, 1, (size_t)n, f) != (size_t)n) goto done;
+    }
+    if (!esp_http_client_is_complete_data_received(c)) goto done;
+    int closed = fclose(f);
+    f = NULL;
+    if (closed != 0) goto done;
+    unlink(path);
+    if (rename(tmp, path) == 0) r = RES_OK;
+
+done:
+    if (f) fclose(f);
+    if (r != RES_OK) unlink(tmp);
+    if (c) esp_http_client_cleanup(c);
+    free(buf);
+    return r;
 }
 
 // ---------------------------------------------------------------- jobs
-static esp_err_t process(uint16_t id, uint8_t state) {
-    nil_meta_t meta;
-    nil_store_meta_read(id, &meta);
-    esp_err_t err = ESP_OK;
-    char *summary = NULL;
-    ESP_LOGI(TAG, "R%04u start (state %u), heap %u", id, state,
-             (unsigned)heap_caps_get_free_size(MALLOC_CAP_8BIT | MALLOC_CAP_INTERNAL));
-    if (state == NIL_META_PENDING) {
-        set_activity(id, NIL_STAGE_TRANSCRIBE);
-        bool empty = false;
-        err = transcribe(id, &empty);
-        if (err != ESP_OK || !wav_exists(id)) goto done;
-        if (empty) {
-            write_doc(id, "未识别到语音内容。", false);
-            meta.title[0] = '\0';
-            meta.state = NIL_META_DONE;
-            err = nil_store_meta_write(id, &meta);
-            goto done;
-        }
-        meta.state = NIL_META_TRANSCRIBED;
-        write_doc(id, "（纪要生成中）", true);
-        err = nil_store_meta_write(id, &meta);
-        if (err != ESP_OK) goto done;
-    }
-    set_activity(id, NIL_STAGE_SUMMARIZE);
-    char title[TITLE_MAX];
-    summary = malloc(SUMMARY_MAX);
-    if (!summary) {
-        err = ESP_ERR_NO_MEM;
-        goto done;
-    }
-    err = summarize(id, title, sizeof(title), summary, SUMMARY_MAX);
-    if (err == ESP_ERR_NOT_FOUND && wav_exists(id)) {
-        // The transcript is gone: transcribe again.
-        meta.state = NIL_META_PENDING;
-        err = nil_store_meta_write(id, &meta);
-        goto done;
-    }
-    if (err != ESP_OK || !wav_exists(id)) goto done;
-    err = write_doc(id, summary, true);
-    if (err != ESP_OK) goto done;
-    nil_meta_set_title(&meta, title, strlen(title));
-    meta.state = NIL_META_DONE;
-    err = nil_store_meta_write(id, &meta);
+static void retry_later(void) {
+    s_retry_at = now_ms() + s_retry_ms;
+    s_retry_ms = s_retry_ms * 2 > RETRY_MAX_MS ? RETRY_MAX_MS : s_retry_ms * 2;
+}
 
-done:
-    free(summary);
+static void block(void) {
+    if (!s_blocked) ESP_LOGE(TAG, "device token refused; uploads stop until restart");
+    s_blocked = true;
+    emit();
+}
+
+// Returns true when the worker may go on with the next recording.
+static bool finish(uint16_t id, nil_meta_t *m, uint8_t new_state, result_t r) {
     if (!wav_exists(id)) {
-        // Deleted meanwhile: drop what this job wrote.
-        remove_sidecars(id);
-        err = ESP_OK;
+        remove_sidecars(id);   // deleted meanwhile: drop what this job wrote
+        return true;
     }
+    if (new_state != m->state) {
+        m->state = new_state;
+        if (nil_store_meta_write(id, m) != ESP_OK) ESP_LOGE(TAG, "R%04u: INF write failed", id);
+    }
+    switch (r) {
+    case RES_AUTH:  block(); return false;
+    case RES_RETRY: retry_later(); return false;
+    default:      s_retry_ms = RETRY_MIN_MS; return true;
+    }
+}
+
+static bool send_pending(uint16_t id, nil_meta_t *m) {
+    char key[KEY_MAX];
+    upload_key(id, m, key);
+    ESP_LOGI(TAG, "R%04u upload as %s, heap %u", id, key, free_heap());
+    set_activity(id, NIL_STAGE_UPLOAD);
+    result_t r = upload(id, m, key);
     set_activity(0, NIL_STAGE_IDLE);
-    return err;
-}
-
-static bool is_failed(uint16_t id) {
-    for (int i = 0; i < s_failed_count; i++) {
-        if (s_failed[i] == id) return true;
+    uint8_t state = m->state;
+    if (r == RES_OK) {
+        state = NIL_META_UPLOADED;
+        s_poll_ms = POLL_FIRST_MS;
+        s_poll_at = now_ms() + POLL_FIRST_MS;
+    } else if (r == RES_GONE) {
+        state = NIL_META_GONE;
+    } else if (r == RES_REJECTED) {
+        state = NIL_META_FAILED;
     }
-    return false;
+    return finish(id, m, state, r);
 }
 
-static bool next_job(uint16_t *id, uint8_t *state) {
-    nil_clip_t *clips = malloc(sizeof(nil_clip_t) * NIL_STORE_MAX_CLIPS);
-    if (!clips) return false;
-    int n = nil_store_scan(clips, NIL_STORE_MAX_CLIPS);
-    bool found = false;
-    for (int i = n - 1; i >= 0 && !found; i--) {   // oldest first
-        uint8_t st = clips[i].state;
-        if ((st == NIL_META_PENDING || st == NIL_META_TRANSCRIBED) && !is_failed(clips[i].id)) {
-            *id = clips[i].id;
-            *state = st;
-            found = true;
+// Poll one uploaded (or failed) recording. *busy is set while the server is still working.
+static bool check_uploaded(uint16_t id, nil_meta_t *m, bool *busy) {
+    char key[KEY_MAX], status[16], title[96];
+    upload_key(id, m, key);
+    result_t r = get_state(key, status, sizeof(status), title, sizeof(title));
+    uint8_t state = m->state;
+    if (r == RES_MISSING) {
+        ESP_LOGW(TAG, "R%04u unknown to the server; uploading again", id);
+        state = NIL_META_PENDING;
+        r = RES_OK;
+    } else if (r == RES_GONE) {
+        state = NIL_META_GONE;
+    } else if (r == RES_OK && strcmp(status, "done") == 0) {
+        set_activity(id, NIL_STAGE_FETCH);
+        r = download(id, key, "/summary", "SUM");
+        if (r == RES_OK) r = download(id, key, "/transcript", "TXT");
+        set_activity(0, NIL_STAGE_IDLE);
+        if (r == RES_OK) {
+            nil_meta_set_title(m, title, strlen(title));
+            state = NIL_META_DONE;
+            ESP_LOGI(TAG, "R%04u done: %s", id, m->title);
         }
+    } else if (r == RES_OK && strcmp(status, "failed") == 0) {
+        state = NIL_META_FAILED;
+    } else if (r == RES_OK) {
+        state = NIL_META_UPLOADED;
+        *busy = true;
     }
-    free(clips);
-    return found;
+    return finish(id, m, state, r);
 }
 
 // Give recordings made before the clock was set this boot their real start time.
@@ -537,57 +427,95 @@ static void fix_times(void) {
     if (changed) emit();
 }
 
-static bool ready(void) {
-    return nil_net_online() && !nil_net_provisioning() && !nil_audio_is_recording() &&
-           (int32_t)(now_ms() - s_retry_at) >= 0;
+// An undated recording from this boot waits a little for the network clock.
+static bool dated_enough(const nil_meta_t *m) {
+    if (m->epoch || nil_store_now() || m->boot_id != nil_store_boot_id()) return true;
+    return s_online_since && now_ms() - s_online_since >= TIME_WAIT_MS;
 }
 
-static void failed_job(uint16_t id, esp_err_t err) {
-    ESP_LOGW(TAG, "R%04u failed: %s", id, esp_err_to_name(err));
-    if (err == ESP_ERR_INVALID_RESPONSE) {
-        s_rejects = id == s_reject_id ? s_rejects + 1 : 1;
-        s_reject_id = id;
-        if (s_rejects >= MAX_REJECTS) {
-            if (s_failed_count < MAX_FAILED) s_failed[s_failed_count++] = id;
-            s_rejects = 0;
-            emit();
-            return;   // move on to the next recording without waiting
-        }
+static bool can_work(void) {
+    return s_net_up && nil_net_online() && !s_blocked && due(s_retry_at);
+}
+
+// One pass over the recordings: uploads (oldest first), then due polls.
+static void work(void) {
+    nil_clip_t *clips = malloc(sizeof(nil_clip_t) * NIL_STORE_MAX_CLIPS);
+    if (!clips) return;
+    int n = nil_store_scan(clips, NIL_STORE_MAX_CLIPS);
+    bool go = true;
+    for (int i = n - 1; i >= 0 && go && can_work(); i--) {
+        if (clips[i].state != NIL_META_PENDING || nil_audio_is_recording()) continue;
+        nil_meta_t m;
+        nil_store_meta_read(clips[i].id, &m);
+        if (m.state == NIL_META_PENDING && dated_enough(&m)) go = send_pending(clips[i].id, &m);
     }
-    s_retry_at = now_ms() + s_retry_ms;
-    s_retry_ms = s_retry_ms * 2 > RETRY_MAX_MS ? RETRY_MAX_MS : s_retry_ms * 2;
+    bool poll = due(s_poll_at);
+    bool recheck = due(s_failed_check_at);
+    if (recheck) s_failed_check_at = now_ms() + FAILED_RECHECK_MS;
+    bool busy = false, polled = false;
+    for (int i = n - 1; i >= 0 && go && can_work(); i--) {
+        uint8_t st = clips[i].state;
+        if (!(st == NIL_META_UPLOADED && poll) && !(st == NIL_META_FAILED && recheck)) continue;
+        nil_meta_t m;
+        nil_store_meta_read(clips[i].id, &m);
+        polled |= st == NIL_META_UPLOADED;
+        go = check_uploaded(clips[i].id, &m, &busy);
+    }
+    if (polled) {
+        s_poll_ms = busy ? (s_poll_ms * 2 > POLL_MAX_MS ? POLL_MAX_MS : s_poll_ms * 2) : POLL_FIRST_MS;
+        s_poll_at = now_ms() + s_poll_ms;
+    }
+    free(clips);
+}
+
+static bool has_uploaded(void) {
+    nil_clip_t *clips = malloc(sizeof(nil_clip_t) * NIL_STORE_MAX_CLIPS);
+    if (!clips) return false;
+    int n = nil_store_scan(clips, NIL_STORE_MAX_CLIPS);
+    bool any = false;
+    for (int i = 0; i < n && !any; i++) any = clips[i].state == NIL_META_UPLOADED;
+    free(clips);
+    return any;
+}
+
+static void log_queue(void) {
+    nil_clip_t *clips = malloc(sizeof(nil_clip_t) * NIL_STORE_MAX_CLIPS);
+    if (!clips) return;
+    int n = nil_store_scan(clips, NIL_STORE_MAX_CLIPS);
+    int count[NIL_META_STATE_COUNT] = { 0 };
+    for (int i = 0; i < n; i++) count[clips[i].state < NIL_META_STATE_COUNT ? clips[i].state : 0]++;
+    free(clips);
+    ESP_LOGI(TAG, "%d recordings: %d to upload, %d on the server, %d done, %d failed", n,
+             count[NIL_META_PENDING], count[NIL_META_UPLOADED], count[NIL_META_DONE],
+             count[NIL_META_FAILED]);
 }
 
 static void cloud_task(void *arg) {
     (void)arg;
-    uint32_t wait = POLL_MS;
+    uint32_t wait = IDLE_MS;
+    log_queue();
     for (;;) {
         ulTaskNotifyTake(pdTRUE, pdMS_TO_TICKS(wait));
         if (s_time_fix) {
             s_time_fix = false;
             fix_times();
         }
-        if (s_clear_failed) {
-            s_clear_failed = false;
-            s_failed_count = 0;
-            s_rejects = 0;
+        if (s_net_reset) {
+            s_net_reset = false;
             s_retry_at = now_ms();
             s_retry_ms = RETRY_MIN_MS;
+            s_poll_at = now_ms();
         }
-        while (ready()) {
-            uint16_t id;
-            uint8_t state;
-            if (!next_job(&id, &state)) break;
-            esp_err_t err = process(id, state);
-            if (err == ESP_OK) {
-                s_retry_ms = RETRY_MIN_MS;
-                if (id == s_reject_id) s_rejects = 0;
-            } else {
-                failed_job(id, err);
-            }
+        if (can_work()) work();
+        wait = IDLE_MS;
+        if (s_blocked || !s_net_up) continue;
+        if (!due(s_retry_at)) {
+            uint32_t left = s_retry_at - now_ms();
+            if (left < wait) wait = left;
+        } else if (has_uploaded()) {
+            uint32_t left = due(s_poll_at) ? 1 : s_poll_at - now_ms();
+            if (left < wait) wait = left;
         }
-        int32_t until_retry = (int32_t)(s_retry_at - now_ms());
-        wait = until_retry > 0 && until_retry < POLL_MS ? (uint32_t)until_retry : POLL_MS;
     }
 }
 
@@ -598,16 +526,26 @@ esp_err_t nil_cloud_init(nil_cloud_cb_t cb) {
         nil_clip_t *clips = malloc(sizeof(nil_clip_t) * NIL_STORE_MAX_CLIPS);
         int n = clips ? nil_store_scan(clips, NIL_STORE_MAX_CLIPS) : 0;
         for (int i = 0; i < n; i++) {
-            if (clips[i].state != NIL_META_RECORDING) continue;
             nil_meta_t m;
-            nil_store_meta_read(clips[i].id, &m);
+            esp_err_t err = nil_store_meta_read(clips[i].id, &m);
+            char sum[32];
+            struct stat st;
+            nil_store_side_path(clips[i].id, "SUM", sum, sizeof(sum));
+            // Older firmware finished recordings on the device itself (no .SUM):
+            // send them to the server like new ones.
+            bool legacy = err == ESP_OK && m.state == NIL_META_DONE && stat(sum, &st) != 0;
+            if (err == ESP_OK && m.state != NIL_META_RECORDING && !legacy) continue;
+            // Cut off by a reset, or made before sidecars existed: queue it with
+            // a random boot id so its upload key is unique.
+            if (err != ESP_OK) m.boot_id = esp_random();
             m.state = NIL_META_PENDING;
             nil_store_meta_write(clips[i].id, &m);
         }
         free(clips);
     }
-    if (!keys_ok()) {
-        ESP_LOGW(TAG, "no keys in main/nil_secrets.h; recordings stay untranscribed");
+    if (!NIL_API_BASE_URL[0] || !NIL_DEVICE_TOKEN[0]) {
+        ESP_LOGW(TAG, "no device token in main/nil_secrets.h; recordings stay on the device");
+        s_blocked = true;
         return ESP_ERR_INVALID_STATE;
     }
     if (xTaskCreate(cloud_task, "nil_cloud", TASK_STACK, NULL, 3, &s_task) != pdPASS) {
@@ -620,8 +558,14 @@ void nil_cloud_kick(void) {
     if (s_task) xTaskNotifyGive(s_task);
 }
 
-void nil_cloud_retry_failed(void) {
-    s_clear_failed = true;
+void nil_cloud_net_changed(bool online) {
+    if (online && !s_net_up) {
+        s_online_since = now_ms() | 1;
+        s_net_reset = true;
+    } else if (!online) {
+        s_online_since = 0;
+    }
+    s_net_up = online;
     nil_cloud_kick();
 }
 
@@ -635,6 +579,6 @@ void nil_cloud_activity(uint16_t *id, uint8_t *stage) {
     *stage = s_active_stage;
 }
 
-bool nil_cloud_failed(uint16_t id) {
-    return is_failed(id);
+bool nil_cloud_blocked(void) {
+    return s_blocked;
 }

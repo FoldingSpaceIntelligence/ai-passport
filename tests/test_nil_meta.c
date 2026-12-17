@@ -7,14 +7,14 @@
 
 static void test_roundtrip(void) {
     nil_meta_t m = { .epoch = 1797483000, .boot_id = 0xA1B2C3D4, .uptime_s = 77,
-                     .state = NIL_META_TRANSCRIBED };
+                     .state = NIL_META_UPLOADED };
     strcpy(m.title, "项目评审会");
     uint8_t raw[NIL_META_BYTES];
     nil_meta_encode(&m, raw);
     nil_meta_t d;
     assert(nil_meta_decode(raw, sizeof(raw), &d));
     assert(d.epoch == m.epoch && d.boot_id == m.boot_id && d.uptime_s == 77);
-    assert(d.state == NIL_META_TRANSCRIBED && strcmp(d.title, "项目评审会") == 0);
+    assert(d.state == NIL_META_UPLOADED && strcmp(d.title, "项目评审会") == 0);
 
     assert(!nil_meta_decode(raw, sizeof(raw) - 1, &d));
     raw[0] = 'X';
@@ -53,14 +53,17 @@ static void test_row(void) {
 
 static void test_status(void) {
     assert(nil_meta_status(NIL_META_DONE, false, 0, false, true, true) == NULL);
-    assert(strcmp(nil_meta_status(NIL_META_PENDING, true, NIL_STAGE_TRANSCRIBE, false, true, true),
-                  "转写中") == 0);
-    assert(strcmp(nil_meta_status(NIL_META_TRANSCRIBED, true, NIL_STAGE_SUMMARIZE, false, true, true),
-                  "生成纪要") == 0);
-    assert(strcmp(nil_meta_status(NIL_META_PENDING, false, 0, true, true, true), "处理失败") == 0);
+    assert(strcmp(nil_meta_status(NIL_META_PENDING, true, NIL_STAGE_UPLOAD, false, true, true),
+                  "上传中") == 0);
+    assert(strcmp(nil_meta_status(NIL_META_UPLOADED, true, NIL_STAGE_FETCH, false, true, true),
+                  "取回结果") == 0);
+    assert(strcmp(nil_meta_status(NIL_META_UPLOADED, false, 0, false, true, false), "云端处理中") == 0);
+    assert(strcmp(nil_meta_status(NIL_META_FAILED, false, 0, false, true, true), "处理失败") == 0);
+    assert(strcmp(nil_meta_status(NIL_META_GONE, false, 0, false, true, true), "云端已删除") == 0);
+    assert(strcmp(nil_meta_status(NIL_META_PENDING, false, 0, true, true, true), "无法上传") == 0);
     assert(strcmp(nil_meta_status(NIL_META_PENDING, false, 0, false, false, false), "待配网") == 0);
     assert(strcmp(nil_meta_status(NIL_META_PENDING, false, 0, false, true, false), "待联网") == 0);
-    assert(strcmp(nil_meta_status(NIL_META_TRANSCRIBED, false, 0, false, true, true), "排队中") == 0);
+    assert(strcmp(nil_meta_status(NIL_META_PENDING, false, 0, false, true, true), "等待上传") == 0);
 }
 
 int main(void) {

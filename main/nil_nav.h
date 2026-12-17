@@ -35,7 +35,8 @@ typedef enum {
     NIL_ACTION_PLAY_PAUSE = 0,
     NIL_ACTION_BACK_15,
     NIL_ACTION_FORWARD_15,
-    NIL_ACTION_READ,
+    NIL_ACTION_SUMMARY,
+    NIL_ACTION_TRANSCRIPT,
     NIL_ACTION_DELETE,
     NIL_ACTION_COUNT,
 } nil_action_t;
@@ -52,7 +53,7 @@ typedef enum {
     NIL_EFFECT_ACTION_MOVED,    // detail action selection changed
     NIL_EFFECT_RUN_ACTION,      // run `action` on the open clip
     NIL_EFFECT_BRIGHTNESS,      // card: switch to the next brightness level
-    NIL_EFFECT_OPEN_READER,     // page changed from the detail to the reader
+    NIL_EFFECT_OPEN_READER,     // page changed from the detail to the reader (`action` says which text)
     NIL_EFFECT_READER_PREV,     // reader: previous page
     NIL_EFFECT_READER_NEXT,     // reader: next page
     NIL_EFFECT_CLOSE_READER,    // page changed from the reader back to the detail

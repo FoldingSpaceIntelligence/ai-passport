@@ -48,7 +48,7 @@ void nil_ui_update_actions(const nil_nav_t *nav);
 void nil_ui_set_detail_title(const nil_clip_t *clip);
 
 // Show one reader page; pages == 0 shows `text` as a status message instead.
-void nil_ui_show_reader(const char *text, int page, int pages);
+void nil_ui_show_reader(const char *title, const char *text, int page, int pages);
 // Width callback for nil_reader (the reader font); call with the LVGL lock held.
 int nil_ui_reader_width(void *ctx, uint32_t cp);
 

@@ -66,7 +66,7 @@ static nil_effect_t detail_key(nil_nav_t *n, nil_key_t key) {
         n->action++;
         return NIL_EFFECT_ACTION_MOVED;
     case NIL_KEY_OK:
-        if (n->action == NIL_ACTION_READ) {
+        if (n->action == NIL_ACTION_SUMMARY || n->action == NIL_ACTION_TRANSCRIPT) {
             n->page = NIL_PAGE_READER;
             return NIL_EFFECT_OPEN_READER;
         }

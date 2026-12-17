@@ -43,11 +43,11 @@ static const char *TAG = "nil_ui";
 #define TICK_MS     40
 #define TOAST_MS    2500
 #define TEXT_W      208
-#define ACTION_Y    136
-#define ACTION_STEP 32
+#define ACTION_Y    132
+#define ACTION_STEP 28
 
 static const char *const ACTION_LABELS[NIL_ACTION_COUNT] = {
-    "播放", "倒退 15 秒", "快进 15 秒", "纪要与转写", "删除这条录音",
+    "播放", "倒退 15 秒", "快进 15 秒", "纪要", "转写", "删除这条录音",
 };
 
 static const char *const TOAST_TEXT[] = {
@@ -81,7 +81,7 @@ static lv_obj_t *s_list_empty;
 static lv_obj_t *s_rows[LIST_ROWS], *s_row_title[LIST_ROWS], *s_row_meta[LIST_ROWS];
 static lv_obj_t *s_clip_title, *s_time, *s_total, *s_bar_fill;
 static lv_obj_t *s_actions[NIL_ACTION_COUNT], *s_action_labels[NIL_ACTION_COUNT];
-static lv_obj_t *s_reader_page, *s_reader_text;
+static lv_obj_t *s_reader_title, *s_reader_page, *s_reader_text;
 static lv_obj_t *s_net_state, *s_net_ssid, *s_net_ip;
 
 static nil_page_t s_page = NIL_PAGE_CARD;
@@ -124,8 +124,8 @@ static lv_obj_t *text(lv_obj_t *parent, const lv_font_t *font, uint32_t color, c
     return l;
 }
 
-static void header(lv_obj_t *parent, const char *title_text, const char *right,
-                   lv_obj_t **right_out) {
+static lv_obj_t *header(lv_obj_t *parent, const char *title_text, const char *right,
+                        lv_obj_t **right_out) {
     lv_obj_t *title = text(parent, &nil_font_24, COLOR_NEON, title_text);
     lv_obj_align(title, LV_ALIGN_TOP_LEFT, 16, HEAD_H - 36);
     if (right) {
@@ -134,6 +134,7 @@ static void header(lv_obj_t *parent, const char *title_text, const char *right,
         if (right_out) *right_out = r;
     }
     box(parent, 0, HEAD_H, 240, 1, COLOR_DIM);
+    return title;
 }
 
 // ---------------------------------------------------------------- card
@@ -250,7 +251,7 @@ static void build_detail(void) {
 // ---------------------------------------------------------------- reader
 static void build_reader(void) {
     s_reader = page();
-    header(s_reader, "纪要与转写", "", &s_reader_page);
+    s_reader_title = header(s_reader, "纪要", "", &s_reader_page);
     s_reader_text = text(s_reader, &nil_font_16, COLOR_NEON, "");
     lv_obj_set_pos(s_reader_text, 16, HEAD_H + 10);
     // Lines are broken by nil_text_page(); the wider label never wraps them again.
@@ -503,7 +504,7 @@ static void row_meta(const nil_clip_t *clip, const nil_net_status_t *st, uint16_
     bool dated = clip->epoch && localtime_r(&when, &tm);
     nil_meta_format_row(buf, len, dated ? &tm : NULL, clip->data_bytes / NIL_STORE_BYTES_PER_SEC);
     const char *status = nil_meta_status(clip->state, clip->id == active, stage,
-                                         nil_cloud_failed(clip->id), st->configured, st->online);
+                                         nil_cloud_blocked(), st->configured, st->online);
     if (status) {
         size_t used = strlen(buf);
         snprintf(buf + used, len - used, "  %s", status);
@@ -565,8 +566,9 @@ void nil_ui_set_detail_title(const nil_clip_t *clip) {
     set_clip_title(s_clip_title, clip);
 }
 
-void nil_ui_show_reader(const char *text_str, int page_no, int pages) {
+void nil_ui_show_reader(const char *title, const char *text_str, int page_no, int pages) {
     show_page(NIL_PAGE_READER);
+    lv_label_set_text(s_reader_title, title);
     lv_label_set_text(s_reader_text, text_str);
     lv_obj_set_style_text_color(s_reader_text, lv_color_hex(pages ? COLOR_NEON : COLOR_MID), 0);
     if (pages) lv_label_set_text_fmt(s_reader_page, "%d/%d", page_no + 1, pages);
@@ -592,6 +594,7 @@ void nil_ui_update_net(void) {
     if (st.provision_failed) state = "蓝牙启动失败";
     else if (!st.provisioning) state = "正在启动蓝牙配网…";
     else if (st.online) state = "已联网";
+    else if (st.phone_failed) state = "连接失败，请检查密码后重试";
     else if (st.phone) state = st.configured ? "手机已连接，正在联网" : "手机已连接";
     else if (st.configured) state = "正在连接 Wi-Fi";
     else state = "等待手机连接";

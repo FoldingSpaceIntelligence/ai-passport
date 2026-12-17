@@ -1,7 +1,9 @@
 // main/nil_net.h - Wi-Fi station, network time and Bluetooth (BLUFI) Wi-Fi setup.
 //
 // Wi-Fi starts at boot and keeps reconnecting to the saved network with a
-// growing back-off (2 s to 60 s). The clock follows SNTP in China Standard Time.
+// growing back-off (2 s to 60 s). A network sent from the phone gets three
+// attempts; then the phone is told it failed and the device waits for another.
+// The clock follows SNTP (ntp.aliyun.com, pool.ntp.org) in Asia/Shanghai (UTC+8).
 // BLUFI runs only while the Wi-Fi page is open: the phone mini program
 // "蓝牙配网-FoloToy AI PASSPORT" finds the device as BLUFI_NilPassport and sends
 // the network name and password, which the Wi-Fi driver keeps in NVS.
@@ -29,6 +31,7 @@ typedef struct {
     bool provisioning;      // BLUFI is advertising or connected
     bool phone;             // a phone is connected over BLUFI
     bool provision_failed;  // BLUFI could not start
+    bool phone_failed;      // the network sent from the phone failed PHONE_TRIES times
     char ssid[33];
     char ip[16];
 } nil_net_status_t;

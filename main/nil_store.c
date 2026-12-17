@@ -125,7 +125,7 @@ esp_err_t nil_store_delete(uint16_t id) {
     char path[32];
     nil_store_path(id, path, sizeof(path));
     if (unlink(path) != 0) return ESP_FAIL;
-    static const char *const SIDECARS[] = { "INF", "TXT", "DOC" };
+    static const char *const SIDECARS[] = { "INF", "SUM", "TXT", "DOC" };   // DOC: older firmware
     for (size_t i = 0; i < sizeof(SIDECARS) / sizeof(SIDECARS[0]); i++) {
         nil_store_side_path(id, SIDECARS[i], path, sizeof(path));
         unlink(path);
