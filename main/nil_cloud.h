@@ -24,8 +24,8 @@ esp_err_t nil_cloud_init(nil_cloud_cb_t cb);
 
 // Look for work now (a recording was saved).
 void nil_cloud_kick(void);
-// Wi-Fi went online or offline: a new connection retries at once.
-void nil_cloud_net_changed(bool online);
+// Recording owns the device until its WAV and metadata are saved.
+void nil_cloud_set_recording(bool recording);
 // The clock was set: date recordings made earlier in this boot.
 void nil_cloud_time_synced(void);
 

@@ -101,9 +101,14 @@ run_static_checks() {
     fi
     # Nil Passport application logic.
     if [[ -f main/nil_nav.c ]]; then
+        # The recording subtitle uses the 12 px subset. Larger fonts cannot cover it.
+        python3 tools/check_glyphs.py --fonts main/fonts/nil_font_12.c --sources main/nil_meta.c
         "${CC:-cc}" -std=c11 -Wall -Wextra -Werror -Imain \
             tests/test_nil_nav.c main/nil_nav.c -o "${test_dir}/test_nil_nav"
         "${test_dir}/test_nil_nav"
+        "${CC:-cc}" -std=c11 -Wall -Wextra -Werror -Imain \
+            tests/test_nil_todo.c main/nil_todo.c main/nil_text.c -o "${test_dir}/test_nil_todo"
+        "${test_dir}/test_nil_todo"
         "${CC:-cc}" -std=c11 -Wall -Wextra -Werror -Imain \
             tests/test_nil_avatar.c main/nil_avatar.c -o "${test_dir}/test_nil_avatar"
         "${test_dir}/test_nil_avatar"

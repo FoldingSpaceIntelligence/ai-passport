@@ -19,13 +19,13 @@ typedef void (*nil_audio_event_cb_t)(nil_audio_event_t event);
 
 esp_err_t nil_audio_init(nil_audio_event_cb_t cb);
 
-// Start a new recording. ESP_ERR_NO_MEM when the storage is full,
+// Start a new recording and report its clip id on success. ESP_ERR_NO_MEM when the storage is full,
 // ESP_ERR_INVALID_STATE when storage or the codec is unavailable.
-esp_err_t nil_audio_record_start(void);
+esp_err_t nil_audio_record_start(uint16_t *id);
 // Stop and save the recording.
-void nil_audio_record_stop(void);
+esp_err_t nil_audio_record_stop(void);
 
-// Choose the clip that play/seek act on; position starts at 0.
+// Choose the clip that play/seek act on (0 clears it); position starts at 0.
 void nil_audio_select(uint16_t id, uint32_t data_bytes);
 // Play the selected clip from the current position (from 0 when at the end).
 esp_err_t nil_audio_play(void);

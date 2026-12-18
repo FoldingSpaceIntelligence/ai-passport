@@ -2,11 +2,7 @@
 #include "nil_nav.h"
 
 void nil_nav_init(nil_nav_t *n) {
-    n->page = NIL_PAGE_CARD;
-    n->count = 0;
-    n->index = 0;
-    n->action = NIL_ACTION_PLAY_PAUSE;
-    n->recording = false;
+    *n = (nil_nav_t){ .page = NIL_PAGE_CARD, .action = NIL_ACTION_PLAY_PAUSE };
 }
 
 static nil_effect_t card_key(nil_nav_t *n, nil_key_t key) {
@@ -17,7 +13,6 @@ static nil_effect_t card_key(nil_nav_t *n, nil_key_t key) {
     case NIL_KEY_OK:
         return NIL_EFFECT_RECORD_TOGGLE;
     case NIL_KEY_OK_LONG:
-        if (n->recording) return NIL_EFFECT_NONE;
         n->page = NIL_PAGE_LIST;
         return NIL_EFFECT_SHOW_LIST;
     case NIL_KEY_UP_LONG:
@@ -45,6 +40,29 @@ static nil_effect_t list_key(nil_nav_t *n, nil_key_t key) {
         n->page = NIL_PAGE_DETAIL;
         n->action = NIL_ACTION_PLAY_PAUSE;
         return NIL_EFFECT_OPEN_CLIP;
+    case NIL_KEY_OK_LONG:
+        n->page = NIL_PAGE_TODO;
+        n->todo_index = 0;
+        return NIL_EFFECT_OPEN_TODO;
+    case NIL_KEY_UP_LONG:
+    case NIL_KEY_DOWN_LONG:
+        break;
+    }
+    return NIL_EFFECT_NONE;
+}
+
+static nil_effect_t todo_key(nil_nav_t *n, nil_key_t key) {
+    switch (key) {
+    case NIL_KEY_UP:
+        if (n->todo_index == 0) return NIL_EFFECT_NONE;
+        n->todo_index--;
+        return NIL_EFFECT_TODO_MOVED;
+    case NIL_KEY_DOWN:
+        if (n->todo_index + 1 >= n->todo_count) return NIL_EFFECT_NONE;
+        n->todo_index++;
+        return NIL_EFFECT_TODO_MOVED;
+    case NIL_KEY_OK:
+        return n->todo_count ? NIL_EFFECT_TODO_CHECK : NIL_EFFECT_NONE;
     case NIL_KEY_OK_LONG:
         n->page = NIL_PAGE_CARD;
         return NIL_EFFECT_SHOW_CARD;
@@ -121,6 +139,7 @@ nil_effect_t nil_nav_key(nil_nav_t *n, nil_key_t key) {
     case NIL_PAGE_DETAIL: return detail_key(n, key);
     case NIL_PAGE_READER: return reader_key(n, key);
     case NIL_PAGE_NET:    return net_key(n, key);
+    case NIL_PAGE_TODO:   return todo_key(n, key);
     }
     return NIL_EFFECT_NONE;
 }
@@ -133,6 +152,12 @@ void nil_nav_set_count(nil_nav_t *n, uint16_t count) {
     } else if (n->index >= count) {
         n->index = count - 1;
     }
+}
+
+void nil_nav_set_todo_count(nil_nav_t *n, uint16_t count) {
+    n->todo_count = count;
+    if (count == 0) n->todo_index = 0;
+    else if (n->todo_index >= count) n->todo_index = count - 1;
 }
 
 void nil_nav_clip_deleted(nil_nav_t *n, uint16_t new_count) {

@@ -18,7 +18,6 @@
 #define NIL_AVATAR_W        192
 #define NIL_AVATAR_H        192
 #define NIL_AVATAR_FRAME_MS 125
-#define NIL_AVATAR_IDLE_MS  30000
 // Frames are decoded at cell resolution (64x64) and LVGL scales them up without
 // smoothing, which keeps the pixel-art look and saves 64 KB of RAM for Wi-Fi.
 #define NIL_AVATAR_CELLS    64
@@ -36,24 +35,29 @@ static const char *TAG = "nil_ui";
 #define COLOR_MID     0x239E0C
 #define COLOR_DIM     0x135407
 #define COLOR_SELECT  0x092A03
+#define COLOR_RECORD  0xFF3535
 
 #define LIST_ROWS   4
 #define ROW_H       52
 #define HEAD_H      44
-#define TICK_MS     40
+#define PLAYBACK_MS 100
 #define TOAST_MS    2500
 #define TEXT_W      208
 #define ACTION_Y    132
 #define ACTION_STEP 28
+#define TODO_ROW_H  55
 
 static const char *const ACTION_LABELS[NIL_ACTION_COUNT] = {
     "播放", "倒退 15 秒", "快进 15 秒", "纪要", "转写", "删除这条录音",
 };
 
+static const char RECORDING_TEXT[] = "正在录音...";
+
 static const char *const TOAST_TEXT[] = {
     [NIL_TOAST_STORAGE_UNAVAILABLE] = "存储不可用",
     [NIL_TOAST_STORAGE_FULL] = "存储空间已满",
     [NIL_TOAST_RECORD_FAILED] = "录音失败",
+    [NIL_TOAST_RECORDING] = RECORDING_TEXT,
     [NIL_TOAST_PLAY_FAILED] = "播放失败",
     [NIL_TOAST_DELETE_FAILED] = "删除失败",
     [NIL_TOAST_DELETE_BUSY] = "正在处理这条录音，请稍后再删",
@@ -62,6 +66,8 @@ static const char *const TOAST_TEXT[] = {
     [NIL_TOAST_BRIGHTNESS_LOW] = "亮度：低",
     [NIL_TOAST_NET_FORGOTTEN] = "已清除保存的 Wi-Fi",
     [NIL_TOAST_NET_DONE] = "配网成功，正在返回",
+    [NIL_TOAST_TODO_SAVE_FAILED] = "保存失败",
+    [NIL_TOAST_NO_LOCAL_AUDIO] = "本机无音频",
 };
 
 static uint8_t s_avatar_buf[NIL_AVATAR_FRAME_BYTES] __attribute__((aligned(4)));
@@ -74,7 +80,7 @@ static uint16_t s_shown_clip, s_shown_frame;
 
 static lv_obj_t *s_scr;
 static lv_obj_t *s_card, *s_list, *s_detail, *s_reader, *s_net;
-static lv_obj_t *s_avatar_img, *s_dot, *s_clock, *s_toast, *s_page_toast, *s_battery;
+static lv_obj_t *s_avatar_img, *s_dot, *s_toast, *s_page_toast, *s_battery;
 static lv_obj_t *s_wifi, *s_wifi_slash;
 static lv_obj_t *s_wifi_arc[7];
 static lv_obj_t *s_list_empty;
@@ -83,17 +89,18 @@ static lv_obj_t *s_clip_title, *s_time, *s_total, *s_bar_fill;
 static lv_obj_t *s_actions[NIL_ACTION_COUNT], *s_action_labels[NIL_ACTION_COUNT];
 static lv_obj_t *s_reader_title, *s_reader_page, *s_reader_text;
 static lv_obj_t *s_net_state, *s_net_ssid, *s_net_ip;
+static lv_obj_t *s_todo, *s_todo_empty, *s_todo_position;
+static lv_obj_t *s_todo_rows[NIL_TODO_ROWS], *s_todo_labels[NIL_TODO_ROWS];
+static lv_obj_t *s_todo_checks[NIL_TODO_ROWS];
 
 static nil_page_t s_page = NIL_PAGE_CARD;
 static bool s_recording;
-static uint32_t s_toast_until;
+static lv_timer_t *s_avatar_timer, *s_playback_timer, *s_toast_timer;
 static uint32_t s_clip_bytes;
 static uint32_t s_last_pos = UINT32_MAX;
 static int s_last_playing = -1;
-static volatile int s_battery_pct = -1;
-static int s_battery_shown = -2;
+static int s_battery_pct = -1;
 static int s_wifi_online = -1;      // 1 online, 0 offline; -1 until first paint
-static int64_t s_clock_shown = -2;   // epoch minute on the card clock, -1 for "--:--"
 
 static void fmt_time(char *buf, size_t len, uint32_t seconds) {
     snprintf(buf, len, "%u:%02u", (unsigned)(seconds / 60), (unsigned)(seconds % 60));
@@ -138,10 +145,6 @@ static lv_obj_t *header(lv_obj_t *parent, const char *title_text, const char *ri
 }
 
 // ---------------------------------------------------------------- card
-static void dot_anim(void *obj, int32_t v) {
-    lv_obj_set_style_transform_scale((lv_obj_t *)obj, v, 0);
-}
-
 static void build_card(void) {
     // The avatar background is pure black like the page, so only the head shows.
     s_card = page();
@@ -175,44 +178,46 @@ static void build_card(void) {
     lv_image_set_inner_align(s_avatar_img, LV_IMAGE_ALIGN_STRETCH);
     lv_image_set_antialias(s_avatar_img, false);
 
-    lv_obj_t *name = text(s_card, &nil_font_36, COLOR_NEON, "Nil");
-    lv_obj_align(name, LV_ALIGN_TOP_MID, 0, 204);
-    lv_obj_t *role = text(s_card, &nil_font_16, COLOR_NEON, "清华CS硕士｜空间折叠合伙人");
-    lv_obj_align(role, LV_ALIGN_TOP_MID, 0, 250);
+    for (int offset_y = 0; offset_y <= 1; offset_y++) {
+        for (int offset_x = -1; offset_x <= 1; offset_x++) {
+            lv_obj_t *name = text(s_card, &nil_font_36, COLOR_NEON, "Nil");
+            lv_obj_align(name, LV_ALIGN_TOP_MID, offset_x, 204 + offset_y);
+        }
+    }
+
+    lv_obj_t *role = text(s_card, &nil_font_14, COLOR_NEON, "空间折叠AI Agent负责人");
+    lv_obj_align(role, LV_ALIGN_TOP_MID, 0, 251);
 
     s_toast = text(s_card, &nil_font_12, COLOR_NEON, "");
     lv_obj_align(s_toast, LV_ALIGN_TOP_MID, 0, 276);
     lv_obj_add_flag(s_toast, LV_OBJ_FLAG_HIDDEN);
 
-    s_dot = box(s_card, 114, 320 - 14 - 12, 12, 12, COLOR_NEON);
-    lv_obj_set_style_shadow_color(s_dot, lv_color_hex(COLOR_NEON), 0);
+    s_dot = box(s_card, 114, 320 - 14 - 12, 12, 12, COLOR_RECORD);
+    lv_obj_set_style_shadow_color(s_dot, lv_color_hex(COLOR_RECORD), 0);
     lv_obj_set_style_shadow_spread(s_dot, 3, 0);
     lv_obj_set_style_shadow_opa(s_dot, LV_OPA_30, 0);
-    lv_obj_set_style_transform_pivot_x(s_dot, 6, 0);
-    lv_obj_set_style_transform_pivot_y(s_dot, 6, 0);
     lv_obj_add_flag(s_dot, LV_OBJ_FLAG_HIDDEN);
-
-    // Shares the dot's slot: the clock shows while idle, the dot while recording.
-    s_clock = text(s_card, &nil_font_16, COLOR_MID, "--:--");
-    lv_obj_align(s_clock, LV_ALIGN_TOP_MID, 0, 320 - 14 - 12 - 2);
 }
 
 // ---------------------------------------------------------------- list
 static void build_list(void) {
+    const int row_width = 240;
+    const int text_left = 16;
     s_list = page();
     header(s_list, "录音", NULL, NULL);
     for (int i = 0; i < LIST_ROWS; i++) {
-        lv_obj_t *row = box(s_list, 0, HEAD_H + 7 + i * ROW_H, 240, ROW_H, COLOR_BG);
+        lv_obj_t *row = box(s_list, 0, HEAD_H + 7 + i * ROW_H, row_width, ROW_H, COLOR_BG);
         lv_obj_set_style_border_side(row, LV_BORDER_SIDE_LEFT, 0);
         lv_obj_set_style_border_width(row, 3, 0);
         lv_obj_set_style_border_color(row, lv_color_hex(COLOR_BG), 0);
         s_row_title[i] = text(row, &nil_font_24, COLOR_NEON, "");
-        lv_obj_set_pos(s_row_title[i], 16, 6);
+        lv_obj_set_pos(s_row_title[i], text_left, 6);
         lv_obj_set_width(s_row_title[i], TEXT_W);
         lv_label_set_long_mode(s_row_title[i], LV_LABEL_LONG_DOT);
         s_row_meta[i] = text(row, &nil_font_12, COLOR_MID, "");
-        lv_obj_set_pos(s_row_meta[i], 16, 34);
-        lv_obj_set_width(s_row_meta[i], TEXT_W);
+        lv_obj_set_pos(s_row_meta[i], text_left, 34);
+        // A full date, duration and status can exceed the title's width.
+        lv_obj_set_width(s_row_meta[i], row_width - text_left);
         lv_label_set_long_mode(s_row_meta[i], LV_LABEL_LONG_CLIP);
         s_rows[i] = row;
     }
@@ -220,6 +225,41 @@ static void build_list(void) {
     lv_obj_set_style_text_align(s_list_empty, LV_TEXT_ALIGN_CENTER, 0);
     lv_obj_set_style_text_line_space(s_list_empty, 6, 0);
     lv_obj_align(s_list_empty, LV_ALIGN_TOP_MID, 0, 120);
+}
+
+// Create the rows only while on the todo page to free RAM for recording and Wi-Fi.
+static void build_todos(void) {
+    s_todo = page();
+    header(s_todo, "待办", NULL, NULL);
+    s_todo_position = text(s_todo, &nil_font_12, COLOR_MID, "");
+    lv_obj_align(s_todo_position, LV_ALIGN_TOP_RIGHT, -16, 25);
+
+    static const lv_point_precise_t check[] = { { 3, 7 }, { 6, 10 }, { 12, 4 } };
+    for (int i = 0; i < NIL_TODO_ROWS; i++) {
+        lv_obj_t *row = box(s_todo, 0, HEAD_H + 6 + i * TODO_ROW_H, 240, TODO_ROW_H, COLOR_BG);
+        lv_obj_set_style_border_side(row, LV_BORDER_SIDE_LEFT, 0);
+        lv_obj_set_style_border_width(row, 3, 0);
+        lv_obj_t *square = box(row, 16, 8, 16, 16, COLOR_BG);
+        lv_obj_set_style_border_width(square, 1, 0);
+        lv_obj_set_style_border_color(square, lv_color_hex(COLOR_NEON), 0);
+        lv_obj_t *mark = lv_line_create(square);
+        lv_obj_set_pos(mark, -1, -1);
+        lv_line_set_points(mark, check, sizeof(check) / sizeof(check[0]));
+        lv_obj_set_style_line_color(mark, lv_color_hex(COLOR_NEON), 0);
+        lv_obj_set_style_line_width(mark, 2, 0);
+        s_todo_checks[i] = mark;
+        lv_obj_t *label = text(row, &nil_font_16, COLOR_NEON, "");
+        lv_obj_set_pos(label, 44, 3);
+        lv_obj_set_size(label, 180, TODO_ROW_H - 5);
+        lv_label_set_long_mode(label, LV_LABEL_LONG_DOT);
+        s_todo_labels[i] = label;
+        s_todo_rows[i] = row;
+    }
+    s_todo_empty = text(s_todo, &nil_font_16, COLOR_MID, "");
+    lv_obj_set_style_text_align(s_todo_empty, LV_TEXT_ALIGN_CENTER, 0);
+    lv_obj_align(s_todo_empty, LV_ALIGN_TOP_MID, 0, 120);
+    lv_obj_t *hint = text(s_todo, &nil_font_16, COLOR_MID, "确定勾选  长按切换");
+    lv_obj_align(hint, LV_ALIGN_TOP_MID, 0, 277);
 }
 
 // ---------------------------------------------------------------- detail
@@ -328,8 +368,12 @@ static void update_net_badge(const nil_net_status_t *st) {
 // Battery stays off the card. The Wi-Fi icon sits left of it, and only on the list.
 static void place_status(void) {
     bool batt = s_page != NIL_PAGE_CARD && s_battery_pct >= 0;
-    if (batt) lv_obj_remove_flag(s_battery, LV_OBJ_FLAG_HIDDEN);
-    else lv_obj_add_flag(s_battery, LV_OBJ_FLAG_HIDDEN);
+    if (batt) {
+        lv_label_set_text_fmt(s_battery, "%d%%", s_battery_pct);
+        lv_obj_remove_flag(s_battery, LV_OBJ_FLAG_HIDDEN);
+    } else {
+        lv_obj_add_flag(s_battery, LV_OBJ_FLAG_HIDDEN);
+    }
     if (s_page == NIL_PAGE_LIST) {
         lv_obj_remove_flag(s_wifi, LV_OBJ_FLAG_HIDDEN);
         if (batt) {
@@ -347,7 +391,7 @@ static void place_status(void) {
 
 // ---------------------------------------------------------------- periodic update
 static void update_detail_progress(void) {
-    bool playing = nil_audio_is_playing();
+    bool playing = s_clip_bytes && nil_audio_is_playing();
     uint32_t pos = nil_audio_pos_bytes();
     if (pos > s_clip_bytes) pos = s_clip_bytes;
     if (pos == s_last_pos && (int)playing == s_last_playing) return;
@@ -378,41 +422,21 @@ static void show_avatar_frame(uint16_t clip, uint16_t frame) {
     lv_obj_invalidate(s_avatar_img);
 }
 
-static void update_clock(void) {
-    uint32_t epoch = nil_store_now();
-    int64_t minute = epoch ? (int64_t)(epoch / 60) : -1;
-    if (minute == s_clock_shown) return;
-    struct tm tm;
-    time_t when = (time_t)epoch;
-    if (epoch && localtime_r(&when, &tm)) {
-        lv_label_set_text_fmt(s_clock, "%02d:%02d", tm.tm_hour, tm.tm_min);
-    } else {
-        lv_label_set_text(s_clock, "--:--");
-    }
-    s_clock_shown = minute;
+static void avatar_tick(lv_timer_t *timer) {
+    uint16_t frame = nil_avatar_update(&s_avatar, lv_tick_get());
+    show_avatar_frame(s_avatar.clip, frame);
+    if (!s_avatar.playing) lv_timer_pause(timer);
 }
 
-static void tick_cb(lv_timer_t *t) {
-    (void)t;
-    uint32_t now = lv_tick_get();
-    if (s_page == NIL_PAGE_CARD) {
-        uint16_t frame = nil_avatar_update(&s_avatar, now);
-        show_avatar_frame(s_avatar.clip, frame);
-        if (!s_recording) update_clock();
-    } else if (s_page == NIL_PAGE_DETAIL) {
-        update_detail_progress();
-    }
-    if (s_toast_until && (int32_t)(now - s_toast_until) >= 0) {
-        lv_obj_add_flag(s_toast, LV_OBJ_FLAG_HIDDEN);
-        lv_obj_add_flag(s_page_toast, LV_OBJ_FLAG_HIDDEN);
-        s_toast_until = 0;
-    }
-    int pct = s_battery_pct;
-    if (pct != s_battery_shown) {
-        if (pct >= 0) lv_label_set_text_fmt(s_battery, "%d%%", pct);
-        s_battery_shown = pct;
-        place_status();
-    }
+static void hide_toast(lv_timer_t *timer) {
+    if (timer) lv_timer_pause(timer);
+    lv_obj_add_flag(s_toast, LV_OBJ_FLAG_HIDDEN);
+    lv_obj_add_flag(s_page_toast, LV_OBJ_FLAG_HIDDEN);
+}
+
+static void playback_tick(lv_timer_t *timer) {
+    update_detail_progress();
+    if (timer && !nil_audio_is_playing()) lv_timer_pause(timer);
 }
 
 // ---------------------------------------------------------------- public
@@ -437,72 +461,109 @@ void nil_ui_init(void) {
     build_wifi();
 
     nil_avatar_init(&s_avatar, s_clips_ok ? s_clips.clips : 1, s_clips_ok ? s_clips.frames : 1,
-                    NIL_AVATAR_FRAME_MS, NIL_AVATAR_IDLE_MS, lv_tick_get());
+                    NIL_AVATAR_FRAME_MS);
+    s_avatar_timer = lv_timer_create(avatar_tick, NIL_AVATAR_FRAME_MS, NULL);
+    s_playback_timer = lv_timer_create(playback_tick, PLAYBACK_MS, NULL);
+    s_toast_timer = lv_timer_create(hide_toast, TOAST_MS, NULL);
     lv_screen_load(s_scr);
     nil_ui_show_card();
-    lv_timer_create(tick_cb, TICK_MS, NULL);
 }
 
 static void show_page(nil_page_t p) {
+    if (p != NIL_PAGE_TODO && s_todo) {
+        lv_obj_delete(s_todo);
+        s_todo = NULL;
+    }
     s_page = p;
-    lv_obj_t *pages[] = { s_card, s_list, s_detail, s_reader, s_net };
+    lv_obj_t *pages[] = { s_card, s_list, s_detail, s_reader, s_net, s_todo };
     for (int i = 0; i < (int)(sizeof(pages) / sizeof(pages[0])); i++) {
+        if (!pages[i]) continue;
         if (i == (int)p) lv_obj_remove_flag(pages[i], LV_OBJ_FLAG_HIDDEN);
         else lv_obj_add_flag(pages[i], LV_OBJ_FLAG_HIDDEN);
     }
-    lv_obj_add_flag(s_toast, LV_OBJ_FLAG_HIDDEN);
-    lv_obj_add_flag(s_page_toast, LV_OBJ_FLAG_HIDDEN);
-    s_toast_until = 0;
+    if (s_avatar_timer) lv_timer_pause(s_avatar_timer);
+    if (s_playback_timer) lv_timer_pause(s_playback_timer);
+    hide_toast(s_toast_timer);
     lv_obj_move_foreground(s_page_toast);
     place_status();
 }
 
+void nil_ui_show_todos(const nil_todo_page_t *page, uint16_t selected, bool time_known) {
+    if (!s_todo) build_todos();
+    if (s_page != NIL_PAGE_TODO) show_page(NIL_PAGE_TODO);
+    if (page->count) {
+        lv_obj_add_flag(s_todo_empty, LV_OBJ_FLAG_HIDDEN);
+        lv_label_set_text_fmt(s_todo_position, "%u/%u", (unsigned)selected + 1, (unsigned)page->count);
+    } else {
+        lv_label_set_text(s_todo_position, "");
+        lv_label_set_text(s_todo_empty, time_known ? "近三天没有待办" : "联网对时后显示待办");
+        lv_obj_remove_flag(s_todo_empty, LV_OBJ_FLAG_HIDDEN);
+    }
+    for (int i = 0; i < NIL_TODO_ROWS; i++) {
+        int index = page->first + i;
+        const nil_todo_t *item = &page->rows[i];
+        if (index >= page->count || !item->clip_id) {
+            lv_obj_add_flag(s_todo_rows[i], LV_OBJ_FLAG_HIDDEN);
+            continue;
+        }
+        lv_obj_remove_flag(s_todo_rows[i], LV_OBJ_FLAG_HIDDEN);
+        bool active = index == selected;
+        lv_obj_set_style_bg_color(s_todo_rows[i], lv_color_hex(active ? COLOR_SELECT : COLOR_BG), 0);
+        lv_obj_set_style_border_color(s_todo_rows[i], lv_color_hex(active ? COLOR_NEON : COLOR_BG), 0);
+        if (item->checked) lv_obj_remove_flag(s_todo_checks[i], LV_OBJ_FLAG_HIDDEN);
+        else lv_obj_add_flag(s_todo_checks[i], LV_OBJ_FLAG_HIDDEN);
+        lv_obj_set_style_text_color(s_todo_labels[i], lv_color_hex(item->checked ? COLOR_MID : COLOR_NEON), 0);
+        lv_label_set_text(s_todo_labels[i], item->text);
+    }
+}
+
 void nil_ui_show_card(void) {
     show_page(NIL_PAGE_CARD);
-    nil_avatar_rest(&s_avatar, lv_tick_get());
+    nil_avatar_rest(&s_avatar);
     show_avatar_frame(s_avatar.clip, 0);
 }
 
 void nil_ui_avatar_play(void) {
-    if (s_page != NIL_PAGE_CARD) return;
+    if (s_page != NIL_PAGE_CARD || s_recording) return;
     nil_avatar_trigger(&s_avatar, lv_tick_get());
+    show_avatar_frame(s_avatar.clip, 0);
+    if (s_avatar.playing && s_avatar_timer) {
+        lv_timer_reset(s_avatar_timer);
+        lv_timer_resume(s_avatar_timer);
+    }
 }
 
 void nil_ui_set_recording(bool on) {
     if (on == s_recording) return;
     s_recording = on;
-    lv_anim_delete(s_dot, dot_anim);
     if (on) {
-        lv_obj_add_flag(s_clock, LV_OBJ_FLAG_HIDDEN);
+        if (s_avatar_timer) lv_timer_pause(s_avatar_timer);
+        nil_avatar_rest(&s_avatar);
+        show_avatar_frame(s_avatar.clip, 0);
         lv_obj_remove_flag(s_dot, LV_OBJ_FLAG_HIDDEN);
-        lv_anim_t a;
-        lv_anim_init(&a);
-        lv_anim_set_var(&a, s_dot);
-        lv_anim_set_exec_cb(&a, dot_anim);
-        lv_anim_set_values(&a, 256, 210);
-        lv_anim_set_duration(&a, 550);
-        lv_anim_set_playback_duration(&a, 550);
-        lv_anim_set_repeat_count(&a, LV_ANIM_REPEAT_INFINITE);
-        lv_anim_start(&a);
     } else {
-        lv_obj_set_style_transform_scale(s_dot, 256, 0);
         lv_obj_add_flag(s_dot, LV_OBJ_FLAG_HIDDEN);
-        update_clock();
-        lv_obj_remove_flag(s_clock, LV_OBJ_FLAG_HIDDEN);
     }
 }
 
-static void set_clip_title(lv_obj_t *label, const nil_clip_t *clip) {
-    if (clip->title[0]) lv_label_set_text(label, clip->title);
-    else lv_label_set_text_fmt(label, "录音 %02u", (unsigned)clip->id);
+static const struct tm *clip_local_time(const nil_clip_t *clip, struct tm *local) {
+    time_t when = (time_t)clip->epoch;
+    return clip->epoch ? localtime_r(&when, local) : NULL;
 }
 
-static void row_meta(const nil_clip_t *clip, const nil_net_status_t *st, uint16_t active,
-                     uint8_t stage, char *buf, size_t len) {
-    struct tm tm;
-    time_t when = (time_t)clip->epoch;
-    bool dated = clip->epoch && localtime_r(&when, &tm);
-    nil_meta_format_row(buf, len, dated ? &tm : NULL, clip->data_bytes / NIL_STORE_BYTES_PER_SEC);
+static void set_clip_title(lv_obj_t *label, const nil_clip_t *clip, const struct tm *when) {
+    if (clip->title[0]) {
+        lv_label_set_text(label, clip->title);
+    } else {
+        char title[24];
+        nil_meta_format_default_title(title, sizeof(title), when);
+        lv_label_set_text(label, title);
+    }
+}
+
+static void row_meta(const nil_clip_t *clip, const struct tm *when, const nil_net_status_t *st,
+                     uint16_t active, uint8_t stage, char *buf, size_t len) {
+    nil_meta_format_row(buf, len, when, clip->duration_s);
     const char *status = nil_meta_status(clip->state, clip->id == active, stage,
                                          nil_cloud_blocked(), st->configured, st->online);
     if (status) {
@@ -518,38 +579,59 @@ void nil_ui_show_list(const nil_clip_t *clips, int count, const nil_nav_t *nav) 
     uint8_t stage;
     nil_cloud_activity(&active, &stage);
     show_page(NIL_PAGE_LIST);
-    if (count == 0) lv_obj_remove_flag(s_list_empty, LV_OBJ_FLAG_HIDDEN);
+    update_net_badge(&st);
+    int pinned = nav->recording ? 1 : 0;
+    if (count == 0 && !pinned) lv_obj_remove_flag(s_list_empty, LV_OBJ_FLAG_HIDDEN);
     else lv_obj_add_flag(s_list_empty, LV_OBJ_FLAG_HIDDEN);
-    uint16_t top = nil_nav_list_top(nav->index, (uint16_t)count, LIST_ROWS);
+    uint16_t top = nil_nav_list_top(nav->index, (uint16_t)count, LIST_ROWS - pinned);
     for (int i = 0; i < LIST_ROWS; i++) {
-        int idx = top + i;
-        if (idx >= count) {
+        bool recording_row = i < pinned;
+        int idx = top + i - pinned;
+        if (!recording_row && idx >= count) {
             lv_obj_add_flag(s_rows[i], LV_OBJ_FLAG_HIDDEN);
             continue;
         }
-        bool sel = idx == nav->index;
+        bool sel = !recording_row && idx == nav->index;
         lv_obj_remove_flag(s_rows[i], LV_OBJ_FLAG_HIDDEN);
         lv_obj_set_style_bg_color(s_rows[i], lv_color_hex(sel ? COLOR_SELECT : COLOR_BG), 0);
         lv_obj_set_style_border_color(s_rows[i], lv_color_hex(sel ? COLOR_NEON : COLOR_BG), 0);
-        set_clip_title(s_row_title[i], &clips[idx]);
+        if (recording_row) {
+            lv_label_set_text(s_row_title[i], RECORDING_TEXT);
+            lv_label_set_text(s_row_meta[i], "");
+            continue;
+        }
+        struct tm local;
+        const struct tm *when = clip_local_time(&clips[idx], &local);
+        set_clip_title(s_row_title[i], &clips[idx], when);
         char buf[64];
-        row_meta(&clips[idx], &st, active, stage, buf, sizeof(buf));
+        row_meta(&clips[idx], when, &st, active, stage, buf, sizeof(buf));
         lv_label_set_text(s_row_meta[i], buf);
     }
 }
 
 void nil_ui_show_detail(const nil_clip_t *clip, const nil_nav_t *nav) {
     show_page(NIL_PAGE_DETAIL);
+    nil_ui_set_detail_clip(clip);
+    nil_ui_update_actions(nav);
+}
+
+void nil_ui_set_detail_clip(const nil_clip_t *clip) {
     s_clip_bytes = clip->data_bytes;
-    set_clip_title(s_clip_title, clip);
+    struct tm local;
+    set_clip_title(s_clip_title, clip, clip_local_time(clip, &local));
     char buf[16], total[20];
-    fmt_time(buf, sizeof(buf), clip->data_bytes / NIL_STORE_BYTES_PER_SEC);
+    fmt_time(buf, sizeof(buf), clip->duration_s);
     snprintf(total, sizeof(total), "/ %s", buf);
     lv_label_set_text(s_total, total);
     s_last_pos = UINT32_MAX;
     s_last_playing = -1;
-    update_detail_progress();
-    nil_ui_update_actions(nav);
+    nil_ui_update_playback();
+}
+
+void nil_ui_update_playback(void) {
+    if (s_page != NIL_PAGE_DETAIL) return;
+    playback_tick(s_playback_timer);
+    if (nil_audio_is_playing() && s_playback_timer) lv_timer_resume(s_playback_timer);
 }
 
 void nil_ui_update_actions(const nil_nav_t *nav) {
@@ -562,9 +644,6 @@ void nil_ui_update_actions(const nil_nav_t *nav) {
     }
 }
 
-void nil_ui_set_detail_title(const nil_clip_t *clip) {
-    set_clip_title(s_clip_title, clip);
-}
 
 void nil_ui_show_reader(const char *title, const char *text_str, int page_no, int pages) {
     show_page(NIL_PAGE_READER);
@@ -586,10 +665,9 @@ void nil_ui_show_net(void) {
 }
 
 void nil_ui_update_net(void) {
+    if (s_page != NIL_PAGE_NET) return;
     nil_net_status_t st;
     nil_net_status(&st);
-    update_net_badge(&st);
-    if (s_page != NIL_PAGE_NET) return;
     const char *state;
     if (st.provision_failed) state = "蓝牙启动失败";
     else if (!st.provisioning) state = "正在启动蓝牙配网…";
@@ -609,10 +687,15 @@ void nil_ui_toast(nil_toast_t toast) {
     lv_obj_t *label = s_page == NIL_PAGE_CARD ? s_toast : s_page_toast;
     lv_label_set_text(label, TOAST_TEXT[toast]);
     lv_obj_remove_flag(label, LV_OBJ_FLAG_HIDDEN);
-    s_toast_until = lv_tick_get() + TOAST_MS;
-    if (s_toast_until == 0) s_toast_until = 1;
+    if (s_toast_timer) {
+        lv_timer_reset(s_toast_timer);
+        lv_timer_resume(s_toast_timer);
+    }
 }
 
 void nil_ui_set_battery(int percent) {
+    if (percent == s_battery_pct) return;
     s_battery_pct = percent;
+    if (s_page == NIL_PAGE_CARD) return;
+    place_status();
 }

@@ -25,6 +25,9 @@ void nil_meta_encode(const nil_meta_t *m, uint8_t out[NIL_META_BYTES]) {
     put_u32(out + 8, m->boot_id);
     put_u32(out + 12, m->uptime_s);
     out[16] = m->state;
+    out[17] = m->audio_uploaded;
+    out[18] = (uint8_t)m->duration_s;
+    out[19] = (uint8_t)(m->duration_s >> 8);
     memcpy(out + 20, m->title, NIL_META_TITLE_MAX);
     out[20 + NIL_META_TITLE_MAX - 1] = '\0';
 }
@@ -35,6 +38,8 @@ bool nil_meta_decode(const uint8_t *in, size_t len, nil_meta_t *m) {
     m->boot_id = get_u32(in + 8);
     m->uptime_s = get_u32(in + 12);
     m->state = in[16] < NIL_META_STATE_COUNT ? in[16] : NIL_META_PENDING;
+    m->audio_uploaded = in[17] == 1;
+    m->duration_s = (uint16_t)(in[18] | (uint16_t)in[19] << 8);
     memcpy(m->title, in + 20, NIL_META_TITLE_MAX);
     m->title[NIL_META_TITLE_MAX - 1] = '\0';
     return true;
@@ -79,6 +84,11 @@ void nil_meta_set_title(nil_meta_t *m, const char *src, size_t len) {
     dst[last_kept] = '\0';
 }
 
+void nil_meta_format_default_title(char *buf, size_t len, const struct tm *t) {
+    if (t && strftime(buf, len, "%Y-%m-%d %H:%M", t)) return;
+    snprintf(buf, len, "---------- --:--");
+}
+
 void nil_meta_format_row(char *buf, size_t len, const struct tm *t, uint32_t seconds) {
     char when[32];
     char dur[24];
@@ -101,6 +111,8 @@ const char *nil_meta_status(uint8_t state, bool active, uint8_t stage, bool bloc
     switch ((nil_meta_state_t)state) {
     case NIL_META_DONE:     return NULL;
     case NIL_META_FAILED:   return "处理失败";
+    case NIL_META_REJECTED: return "处理失败";
+    case NIL_META_DISCARDED: return NULL;
     case NIL_META_GONE:     return "云端已删除";
     case NIL_META_UPLOADED: return "云端处理中";
     default:                break;

@@ -1,15 +1,15 @@
 #!/usr/bin/env python3
-"""Regenerate the Nil Passport pixel fonts (main/fonts/nil_font_{12,16,24,36}.c).
+"""Regenerate the Nil Passport pixel fonts (main/fonts/nil_font_{12,14,16,24,36}.c).
 
 Sources, both converted at 1 bpp so every glyph pixel stays sharp and single-coloured:
 - Fusion Pixel Font 12px proportional, Simplified Chinese build (SIL Open Font
   License 1.1), from the TakWolf/fusion-pixel-font GitHub release. It is drawn on
-  a 12 px grid, so it is converted only at 12, 24 and 36 px.
+  a 12 px grid. The card's role line uses a 14 px conversion.
 - GNU Unifont (dual SIL Open Font License 1.1 / GPL 2+ with the font embedding
   exception; used here under the OFL), a 16 px bitmap font, converted at 16 px
   for text that needs to be larger than 12 px but still fit on one line.
 
-nil_font_12 holds printable ASCII plus every non-ASCII character used in
+nil_font_12 and nil_font_14 hold printable ASCII plus every non-ASCII character used in
 main/*.c string literals. nil_font_16 (the minutes reader) and nil_font_24
 (recording titles) also hold every GB2312 character the source font has, because
 they show text written by the speech and language models. nil_font_36 (the name
@@ -31,7 +31,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 OUT_DIR = ROOT / "main" / "fonts"
-FUSION_SIZES = (12, 24)
+FUSION_SIZES = (12, 14, 24)
 GB2312_SIZES = (16, 24)
 LATIN_SIZES = (36,)
 RELEASE = "2026.11.10"
@@ -80,6 +80,8 @@ def convert(font: Path, name: str, size: int, symbols: str) -> None:
            "--font", str(font), "--range", "0x20-0x7E"]
     if symbols:
         cmd += ["--symbols", symbols]
+    if size == 14:
+        cmd += ["--no-kerning"]
     cmd += ["-o", str(OUT_DIR / f"{name}.c")]
     subprocess.run(cmd, check=True)
     print(f"wrote main/fonts/{name}.c")

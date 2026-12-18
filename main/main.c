@@ -27,6 +27,8 @@
 
 #include "esp_heap_caps.h"
 #include "esp_log.h"
+#include "esp_lvgl_port.h"
+#include "esp_pm.h"
 #include "esp_system.h"
 #include "esp_timer.h"
 #include "freertos/FreeRTOS.h"
@@ -42,8 +44,7 @@ static const char *TAG = "nil_passport";
 #define INPUT_QUEUE_DEPTH 12
 #define LOCK_MS 500
 #define BATTERY_PERIOD_MS 30000
-#define BACKLIGHT_IDLE_MS 30000
-#define BACKLIGHT_POLL_MS 250
+#define BACKLIGHT_IDLE_MS 5000
 #define NET_IDLE_MS       (10 * 60 * 1000)   // close Wi-Fi setup when no phone came
 #define NET_MAX_MS        (20 * 60 * 1000)   // and in any case after this long
 #define NVS_NAMESPACE "nil"
@@ -72,11 +73,15 @@ static volatile bool s_ready;
 static nil_nav_t s_nav;
 static nil_clip_t *s_clips;   // NIL_STORE_MAX_CLIPS entries, newest first
 static int s_clip_count;
+static uint16_t s_recording_id;
 static nil_backlight_t s_backlight;
 static int s_backlight_pct = -1;
 static bool s_nvs_ok;
-static bool s_was_online;
+static bool s_battery_ok;
+static uint32_t s_battery_due_ms;
+static bool s_battery_due;
 static nil_reader_t s_reader;
+static nil_todo_page_t s_todos;
 static bool s_setup_mode;
 static bool s_phone_seen;          // setup mode: a phone connected this boot
 static uint32_t s_restart_at_ms;   // setup mode: restart when non-zero and reached
@@ -85,6 +90,11 @@ static char s_page_text[NIL_READER_PAGE_BYTES];
 // ---------------------------------------------------------------- helpers
 static uint32_t now_ms(void) {
     return (uint32_t)(esp_timer_get_time() / 1000);
+}
+
+static void wake_lvgl(void *arg) {
+    (void)arg;
+    lvgl_port_task_wake(LVGL_PORT_EVENT_DISPLAY, NULL);
 }
 
 static void apply_backlight(void) {
@@ -143,8 +153,20 @@ static void toast(nil_toast_t t) {
 }
 
 static void rescan(void) {
-    s_clip_count = nil_store_scan(s_clips, NIL_STORE_MAX_CLIPS);
+    uint16_t open_id = 0;
+    if ((s_nav.page == NIL_PAGE_DETAIL || s_nav.page == NIL_PAGE_READER) &&
+        s_nav.index < s_clip_count) {
+        open_id = s_clips[s_nav.index].id;
+    }
+    s_clip_count = nil_store_scan(s_clips, NIL_STORE_MAX_CLIPS, s_recording_id);
     nil_nav_set_count(&s_nav, (uint16_t)s_clip_count);
+    // When a new recording is saved, the open clip can move down in the list.
+    for (int i = 0; open_id && i < s_clip_count; i++) {
+        if (s_clips[i].id == open_id) {
+            s_nav.index = (uint16_t)i;
+            break;
+        }
+    }
 }
 
 static void show_list(void) {
@@ -153,10 +175,11 @@ static void show_list(void) {
     bsp_lvgl_unlock();
 }
 
-static void set_recording(bool on) {
-    s_nav.recording = on;
+static void set_recording(uint16_t id) {
+    s_recording_id = id;
+    s_nav.recording = id != 0;
     if (!bsp_lvgl_lock(LOCK_MS)) return;
-    nil_ui_set_recording(on);
+    nil_ui_set_recording(s_nav.recording);
     bsp_lvgl_unlock();
 }
 
@@ -165,21 +188,33 @@ static const nil_clip_t *open_clip(void) {
 }
 
 // ---------------------------------------------------------------- effects
+static void recording_finished(void) {
+    set_recording(0);
+    if (s_nav.page == NIL_PAGE_LIST) {
+        rescan();
+        show_list();
+    }
+    nil_cloud_set_recording(false);
+}
+
 static void toggle_recording(void) {
     if (s_nav.recording) {
-        nil_audio_record_stop();
-        set_recording(false);
-        nil_cloud_kick();
+        esp_err_t err = nil_audio_record_stop();
+        recording_finished();
+        if (err != ESP_OK) toast(err == ESP_ERR_NO_MEM ? NIL_TOAST_STORAGE_FULL : NIL_TOAST_RECORD_FAILED);
         return;
     }
     if (!nil_store_ready()) {
         toast(NIL_TOAST_STORAGE_UNAVAILABLE);
         return;
     }
-    esp_err_t err = nil_audio_record_start();
+    uint16_t id;
+    nil_cloud_set_recording(true);
+    esp_err_t err = nil_audio_record_start(&id);
     if (err == ESP_OK) {
-        set_recording(true);
+        set_recording(id);
     } else {
+        nil_cloud_set_recording(false);
         ESP_LOGE(TAG, "record start failed: %s", esp_err_to_name(err));
         toast(err == ESP_ERR_NO_MEM ? NIL_TOAST_STORAGE_FULL : NIL_TOAST_RECORD_FAILED);
     }
@@ -188,6 +223,14 @@ static void toggle_recording(void) {
 static void run_action(void) {
     const nil_clip_t *clip = open_clip();
     if (!clip) return;
+    if (s_nav.recording && s_nav.action <= NIL_ACTION_FORWARD_15) {
+        toast(NIL_TOAST_RECORDING);
+        return;
+    }
+    if (!clip->data_bytes && s_nav.action <= NIL_ACTION_FORWARD_15) {
+        toast(NIL_TOAST_NO_LOCAL_AUDIO);
+        return;
+    }
     switch ((nil_action_t)s_nav.action) {
     case NIL_ACTION_PLAY_PAUSE:
         if (nil_audio_is_playing()) {
@@ -211,7 +254,7 @@ static void run_action(void) {
             toast(NIL_TOAST_DELETE_BUSY);
             break;
         }
-        nil_audio_stop();
+        nil_audio_select(0, 0);
         if (nil_store_delete(id) != ESP_OK) {
             toast(NIL_TOAST_DELETE_FAILED);
             break;
@@ -223,6 +266,10 @@ static void run_action(void) {
     }
     default:
         break;
+    }
+    if (s_nav.page == NIL_PAGE_DETAIL && bsp_lvgl_lock(LOCK_MS)) {
+        nil_ui_update_playback();
+        bsp_lvgl_unlock();
     }
 }
 
@@ -241,6 +288,8 @@ static const char *missing_text(const nil_clip_t *clip) {
     switch ((nil_meta_state_t)clip->state) {
     case NIL_META_UPLOADED: return "云端正在处理，\n完成后会自动取回。";
     case NIL_META_FAILED:   return "云端处理失败。";
+    case NIL_META_REJECTED: return "无法上传。";
+    case NIL_META_DISCARDED: return "没有内容。";
     case NIL_META_GONE:     return "这条录音已在云端删除。";
     case NIL_META_DONE:     return "没有内容。";
     default:
@@ -271,6 +320,42 @@ static void turn_page(int delta) {
     if (!bsp_lvgl_lock(LOCK_MS)) return;
     show_reader_page();
     bsp_lvgl_unlock();
+}
+
+// ---------------------------------------------------------------- todos
+static uint16_t todo_first(void) {
+    return s_nav.todo_index / NIL_TODO_ROWS * NIL_TODO_ROWS;
+}
+
+static void show_todos(void) {
+    if (!bsp_lvgl_lock(LOCK_MS)) return;
+    nil_ui_show_todos(&s_todos, s_nav.todo_index, nil_store_now() != 0);
+    bsp_lvgl_unlock();
+}
+
+static void load_todos(void) {
+    uint32_t now = nil_store_now();
+    nil_store_todo_page(s_clips, s_clip_count, now, todo_first(), &s_todos);
+    nil_nav_set_todo_count(&s_nav, s_todos.count);
+    if (s_todos.first != todo_first()) {
+        nil_store_todo_page(s_clips, s_clip_count, now, todo_first(), &s_todos);
+    }
+}
+
+static void refresh_todos(void) {
+    rescan();
+    load_todos();
+    show_todos();
+}
+
+static void toggle_todo(void) {
+    nil_todo_t *item = &s_todos.rows[s_nav.todo_index - s_todos.first];
+    if (nil_store_todo_check(item, !item->checked) == ESP_OK) {
+        item->checked = !item->checked;
+        show_todos();
+    } else {
+        toast(NIL_TOAST_TODO_SAVE_FAILED);
+    }
 }
 
 // ---------------------------------------------------------------- keys
@@ -313,7 +398,7 @@ static void handle_key(nil_key_t key) {
         run_action();
         break;
     case NIL_EFFECT_CLOSE_CLIP:
-        nil_audio_stop();
+        nil_audio_select(0, 0);
         rescan();
         show_list();
         break;
@@ -365,6 +450,16 @@ static void handle_key(nil_key_t key) {
         nil_net_forget();
         toast(NIL_TOAST_NET_FORGOTTEN);
         break;
+    case NIL_EFFECT_OPEN_TODO:
+        refresh_todos();
+        break;
+    case NIL_EFFECT_TODO_MOVED:
+        if (s_todos.first != todo_first()) load_todos();
+        show_todos();
+        break;
+    case NIL_EFFECT_TODO_CHECK:
+        toggle_todo();
+        break;
     case NIL_EFFECT_NONE:
         break;
     }
@@ -373,24 +468,30 @@ static void handle_key(nil_key_t key) {
 static void handle_audio(nil_audio_event_t ev) {
     esp_err_t err = nil_audio_take_error();
     if (ev == NIL_AUDIO_EVENT_RECORD_STOPPED) {
-        set_recording(false);
-        nil_cloud_kick();
+        if (!s_nav.recording || nil_audio_is_recording()) return;
+        recording_finished();
         toast(err == ESP_ERR_NO_MEM ? NIL_TOAST_STORAGE_FULL : NIL_TOAST_RECORD_FAILED);
-    } else if (ev == NIL_AUDIO_EVENT_PLAY_FINISHED && err != ESP_OK) {
-        toast(NIL_TOAST_PLAY_FAILED);
+    } else if (ev == NIL_AUDIO_EVENT_PLAY_FINISHED) {
+        if (bsp_lvgl_lock(LOCK_MS)) {
+            nil_ui_update_playback();
+            bsp_lvgl_unlock();
+        }
+        if (err != ESP_OK) toast(NIL_TOAST_PLAY_FAILED);
     }
 }
 
 // A recording's processing state changed: redraw what shows it.
 static void refresh_clips(void) {
-    if (s_nav.page == NIL_PAGE_LIST) {
+    if (s_nav.page == NIL_PAGE_TODO) {
+        refresh_todos();
+    } else if (s_nav.page == NIL_PAGE_LIST) {
         rescan();
         show_list();
     } else if (s_nav.page == NIL_PAGE_DETAIL) {
         rescan();
         const nil_clip_t *clip = open_clip();
         if (clip && bsp_lvgl_lock(LOCK_MS)) {
-            nil_ui_set_detail_title(clip);
+            nil_ui_set_detail_clip(clip);
             bsp_lvgl_unlock();
         }
     }
@@ -406,12 +507,8 @@ static void handle_net(nil_net_event_t ev) {
             if (s_restart_at_ms == 0) s_restart_at_ms = 1;
             toast(NIL_TOAST_NET_DONE);
         }
-    } else if (ev == NIL_NET_EVENT_TIME) {
-        nil_cloud_time_synced();
-    } else {
-        bool online = nil_net_online();
-        if (online != s_was_online) nil_cloud_net_changed(online);
-        s_was_online = online;
+    } else if (ev == NIL_NET_EVENT_TIME && s_nav.page == NIL_PAGE_TODO) {
+        refresh_todos();
     }
     if (bsp_lvgl_lock(LOCK_MS)) {
         nil_ui_update_net();
@@ -432,16 +529,70 @@ static void check_net_idle(void) {
     }
 }
 
+// Deadlines are only armed by the active page or by pending work.
+static uint32_t sooner(uint32_t wait, int32_t delay) {
+    uint32_t left = delay > 0 ? (uint32_t)delay : 0;
+    return left < wait ? left : wait;
+}
+
+static TickType_t input_wait(void) {
+    uint32_t now = now_ms();
+    uint32_t wait = UINT32_MAX;
+    uint32_t idle = now - s_backlight.last_key_ms;
+    if (idle < s_backlight.idle_ms) wait = s_backlight.idle_ms - idle;
+    if (s_restart_at_ms) wait = sooner(wait, (int32_t)(s_restart_at_ms - now));
+    if (s_nav.page == NIL_PAGE_NET) {
+        nil_net_status_t status;
+        nil_net_status(&status);
+        if (!status.phone) wait = sooner(wait, (int32_t)(NET_IDLE_MS - idle));
+        if (s_setup_mode) wait = sooner(wait, (int32_t)(NET_MAX_MS - now));
+    }
+    if (s_nav.page == NIL_PAGE_TODO && s_todos.expires_at) {
+        uint32_t epoch = nil_store_now();
+        if (epoch) {
+            // Round to seconds and recheck; an SNTP event also wakes this task.
+            uint32_t left = s_todos.expires_at > epoch ? s_todos.expires_at - epoch : 0;
+            if (left <= INT32_MAX / 1000) wait = sooner(wait, (int32_t)(left * 1000));
+        }
+    }
+    if (s_battery_due) wait = sooner(wait, (int32_t)(s_battery_due_ms - now));
+    return wait == UINT32_MAX ? portMAX_DELAY : pdMS_TO_TICKS(wait);
+}
+
+static void update_battery(void) {
+    if (!s_battery_ok || s_nav.page == NIL_PAGE_CARD || s_nav.recording) {
+        s_battery_due = false;
+        return;
+    }
+    uint32_t now = now_ms();
+    if (s_battery_due && (int32_t)(now - s_battery_due_ms) < 0) return;
+    int percent = bsp_battery_soc();
+    if (bsp_lvgl_lock(LOCK_MS)) {
+        nil_ui_set_battery(percent);
+        bsp_lvgl_unlock();
+    }
+    s_battery_due_ms = now + BATTERY_PERIOD_MS;
+    s_battery_due = true;
+}
+
 // ---------------------------------------------------------------- tasks and callbacks
 static void input_task(void *arg) {
     (void)arg;
     input_t in;
     for (;;) {
-        if (xQueueReceive(s_inputs, &in, pdMS_TO_TICKS(BACKLIGHT_POLL_MS)) == pdTRUE) {
+        BaseType_t received = xQueueReceive(s_inputs, &in, input_wait());
+        if (s_nav.page == NIL_PAGE_TODO && s_todos.expires_at &&
+            nil_store_now() >= s_todos.expires_at) {
+            refresh_todos();
+            // An expired selected item may have been replaced while waiting.
+            if (received == pdTRUE && in.kind == INPUT_KEY && in.key == NIL_KEY_OK) continue;
+        }
+        if (received == pdTRUE) {
             switch (in.kind) {
             case INPUT_KEY:
                 // Any key wakes a dimmed screen and still does its normal job.
                 nil_backlight_key(&s_backlight, now_ms());
+                apply_backlight();
                 handle_key(in.key);
                 break;
             case INPUT_AUDIO:
@@ -457,6 +608,7 @@ static void input_task(void *arg) {
         }
         check_net_idle();
         apply_backlight();
+        update_battery();
     }
 }
 
@@ -483,6 +635,10 @@ static void on_audio(nil_audio_event_t ev) {
 
 // Runs on system tasks (event loop, SNTP): enqueue only.
 static void on_net(nil_net_event_t ev) {
+    if (!s_setup_mode) {
+        if (ev == NIL_NET_EVENT_TIME) nil_cloud_time_synced();
+        else nil_cloud_kick();
+    }
     input_t in = { .kind = INPUT_NET, .net = ev };
     (void)xQueueSend(s_inputs, &in, 0);
 }
@@ -495,6 +651,13 @@ static void on_cloud(void) {
 
 void app_main(void) {
     ESP_LOGI(TAG, "Nil Passport starting");
+    const esp_pm_config_t power = {
+        .max_freq_mhz = CONFIG_ESP_DEFAULT_CPU_FREQ_MHZ,
+        .min_freq_mhz = 40,
+        .light_sleep_enable = false,
+    };
+    esp_err_t pm_err = esp_pm_configure(&power);
+    if (pm_err != ESP_OK) ESP_LOGW(TAG, "dynamic frequency scaling: %s", esp_err_to_name(pm_err));
     esp_err_t nvs_err = nvs_flash_init();
     if (nvs_err == ESP_ERR_NVS_NO_FREE_PAGES || nvs_err == ESP_ERR_NVS_NEW_VERSION_FOUND) {
         // Only the small settings partition is reset; recordings live in `storage`.
@@ -521,10 +684,18 @@ void app_main(void) {
         return;
     }
 
-    if (bsp_lvgl_lock(1000)) {
-        nil_ui_init();
-        bsp_lvgl_unlock();
+    if (!bsp_lvgl_lock(1000)) {
+        ESP_LOGE(TAG, "UI initialization lock timed out");
+        return;
     }
+    // Use the monotonic hardware timer on demand instead of a periodic LVGL tick.
+    esp_err_t tick_err = lvgl_port_stop();
+    if (tick_err != ESP_OK) ESP_LOGW(TAG, "LVGL hardware clock: %s", esp_err_to_name(tick_err));
+    lv_tick_set_cb(now_ms);
+    lv_timer_handler_set_resume_cb(wake_lvgl, NULL);
+    lv_timer_enable(true);
+    nil_ui_init();
+    bsp_lvgl_unlock();
     nil_backlight_init(&s_backlight, load_backlight_level(), BACKLIGHT_IDLE_MS, now_ms());
     apply_backlight();
 
@@ -538,11 +709,17 @@ void app_main(void) {
         }
     } else {
         if (nil_store_init() != ESP_OK) ESP_LOGE(TAG, "storage unavailable; recording disabled");
+#ifdef NIL_PURGE_EXISTING_AUDIO
+        if (nil_store_ready() && nil_store_purge_existing_audio() != ESP_OK) {
+            ESP_LOGE(TAG, "one-time local audio cleanup incomplete");
+        }
+#endif
         if (nil_audio_init(on_audio) != ESP_OK) ESP_LOGE(TAG, "audio worker failed to start");
         if (!s_nvs_ok || nil_net_init(on_net) != ESP_OK) ESP_LOGE(TAG, "Wi-Fi unavailable");
         nil_cloud_init(on_cloud);
     }
-    bool battery_ok = bsp_battery_init() == ESP_OK;
+    s_battery_ok = bsp_battery_init() == ESP_OK;
+    update_battery();
 
     if (xTaskCreate(input_task, "nil_input", 5120, NULL, 5, NULL) != pdPASS) {
         ESP_LOGE(TAG, "input task failed to start");
@@ -556,9 +733,4 @@ void app_main(void) {
              (unsigned)heap_caps_get_free_size(MALLOC_CAP_8BIT | MALLOC_CAP_INTERNAL),
              (unsigned)heap_caps_get_largest_free_block(MALLOC_CAP_8BIT | MALLOC_CAP_INTERNAL));
 
-    // Battery level for the top-right corner; I2C stays out of the LVGL task.
-    for (;;) {
-        nil_ui_set_battery(battery_ok ? bsp_battery_soc() : -1);
-        vTaskDelay(pdMS_TO_TICKS(BATTERY_PERIOD_MS));
-    }
 }

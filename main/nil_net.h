@@ -1,7 +1,7 @@
 // main/nil_net.h - Wi-Fi station, network time and Bluetooth (BLUFI) Wi-Fi setup.
 //
-// Wi-Fi starts at boot and keeps reconnecting to the saved network with a
-// growing back-off (2 s to 60 s). A network sent from the phone gets three
+// The cloud worker powers Wi-Fi on for scheduled work. During a connection
+// window the station retries with back-off; setup mode keeps its station on. A network sent from the phone gets three
 // attempts; then the phone is told it failed and the device waits for another.
 // The clock follows SNTP (ntp.aliyun.com, pool.ntp.org) in Asia/Shanghai (UTC+8).
 // BLUFI runs only while the Wi-Fi page is open: the phone mini program
@@ -9,7 +9,8 @@
 // the network name and password, which the Wi-Fi driver keeps in NVS.
 //
 // The callback runs on system tasks (event loop, SNTP, timers): enqueue only.
-// Call the other functions from one application task; status reads are safe anywhere.
+// In normal mode the cloud worker owns the station lifecycle after init.
+// In setup mode the input task owns provisioning; status reads are safe anywhere.
 #pragma once
 
 #include "esp_err.h"
@@ -37,6 +38,10 @@ typedef struct {
 } nil_net_status_t;
 
 esp_err_t nil_net_init(nil_net_cb_t cb);
+bool nil_net_configured(void);
+esp_err_t nil_net_wifi_start(void);
+esp_err_t nil_net_wifi_stop(void);
+void nil_net_sync_time(void);
 void nil_net_status(nil_net_status_t *out);
 bool nil_net_online(void);
 bool nil_net_provisioning(void);

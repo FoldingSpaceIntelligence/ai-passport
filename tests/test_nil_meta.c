@@ -7,7 +7,7 @@
 
 static void test_roundtrip(void) {
     nil_meta_t m = { .epoch = 1797483000, .boot_id = 0xA1B2C3D4, .uptime_s = 77,
-                     .state = NIL_META_UPLOADED };
+                     .state = NIL_META_UPLOADED, .audio_uploaded = true, .duration_s = 300 };
     strcpy(m.title, "项目评审会");
     uint8_t raw[NIL_META_BYTES];
     nil_meta_encode(&m, raw);
@@ -15,6 +15,10 @@ static void test_roundtrip(void) {
     assert(nil_meta_decode(raw, sizeof(raw), &d));
     assert(d.epoch == m.epoch && d.boot_id == m.boot_id && d.uptime_s == 77);
     assert(d.state == NIL_META_UPLOADED && strcmp(d.title, "项目评审会") == 0);
+    assert(d.audio_uploaded && d.duration_s == 300);
+    memset(raw + 17, 0, 3);
+    assert(nil_meta_decode(raw, sizeof(raw), &d));
+    assert(!d.audio_uploaded && d.duration_s == 0 && d.state == NIL_META_UPLOADED);
 
     assert(!nil_meta_decode(raw, sizeof(raw) - 1, &d));
     raw[0] = 'X';
@@ -38,6 +42,15 @@ static void test_title(void) {
     assert(strcmp(m.title, "一二三四五六七八九十甲") == 0);
     nil_meta_set_title(&m, "", 0);
     assert(m.title[0] == '\0');
+}
+
+static void test_default_title(void) {
+    char buf[17];
+    struct tm t = { .tm_year = 126, .tm_mon = 0, .tm_mday = 7, .tm_hour = 9, .tm_min = 5 };
+    nil_meta_format_default_title(buf, sizeof(buf), &t);
+    assert(strcmp(buf, "2026-01-07 09:05") == 0);
+    nil_meta_format_default_title(buf, sizeof(buf), NULL);
+    assert(strcmp(buf, "---------- --:--") == 0);
 }
 
 static void test_row(void) {
@@ -69,6 +82,7 @@ static void test_status(void) {
 int main(void) {
     test_roundtrip();
     test_title();
+    test_default_title();
     test_row();
     test_status();
     puts("test_nil_meta: PASS");

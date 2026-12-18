@@ -1,6 +1,5 @@
 // main/nil_cloud.c - see nil_cloud.h. API: nil-passport-backend docs/openapi.json.
 #include "nil_cloud.h"
-#include "nil_audio.h"
 #include "nil_json.h"
 #include "nil_meta.h"
 #include "nil_net.h"
@@ -26,6 +25,7 @@
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
 
+#include <stdatomic.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -44,12 +44,16 @@ static const char *TAG = "nil_cloud";
 #define FAILED_RECHECK_MS (60 * 60 * 1000)   // the server may have been told to retry
 #define RETRY_MIN_MS      15000
 #define RETRY_MAX_MS      (30 * 60 * 1000)
-#define IDLE_MS           60000
+#define WIFI_CONNECT_MS   15000
+#define WIFI_KEEP_MS      6000               // reuse the connection for near-term work
+#define CLOCK_RETRY_MS    (30 * 60 * 1000)
+#define NO_JOB            UINT32_MAX
 #define TIME_WAIT_MS      60000              // after going online, wait this long for SNTP
 #define TASK_STACK        8192
 
 typedef enum {
     RES_OK = 0,
+    RES_DEFERRED,   // recording took priority
     RES_RETRY,      // network or server trouble: try again later
     RES_AUTH,       // the token was refused
     RES_MISSING,    // the server does not know the recording
@@ -61,23 +65,26 @@ static nil_cloud_cb_t s_cb;
 static TaskHandle_t s_task;
 static volatile uint16_t s_active_id;
 static volatile uint8_t s_active_stage;
-static volatile bool s_time_fix;
+static atomic_bool s_time_fix;
 static volatile bool s_blocked;
-static volatile bool s_net_up;
-static volatile uint32_t s_online_since;
-static volatile bool s_net_reset;
+static atomic_bool s_recording;
+static bool s_wifi_on;
+static uint32_t s_wifi_started_at;
+static uint32_t s_online_since;
+static uint32_t s_clock_retry_at;
 static uint32_t s_retry_ms = RETRY_MIN_MS;
 static uint32_t s_retry_at;
 static uint32_t s_poll_ms = POLL_FIRST_MS;
 static uint32_t s_poll_at;
 static uint32_t s_failed_check_at;
+static bool s_reclaim_pending;
 
 static uint32_t now_ms(void) {
     return (uint32_t)(esp_timer_get_time() / 1000);
 }
 
 static bool due(uint32_t at) {
-    return (int32_t)(now_ms() - at) >= 0;
+    return !at || (int32_t)(now_ms() - at) >= 0;
 }
 
 static void emit(void) {
@@ -90,15 +97,8 @@ static void set_activity(uint16_t id, uint8_t stage) {
     emit();
 }
 
-static bool wav_exists(uint16_t id) {
-    char path[32];
-    struct stat st;
-    nil_store_path(id, path, sizeof(path));
-    return stat(path, &st) == 0;
-}
-
 static void remove_sidecars(uint16_t id) {
-    static const char *const EXT[] = { "INF", "SUM", "TXT", "TMP" };
+    static const char *const EXT[] = { "INF", "SUM", "TXT", "TMP", "CHK" };
     char path[32];
     for (size_t i = 0; i < sizeof(EXT) / sizeof(EXT[0]); i++) {
         nil_store_side_path(id, EXT[i], path, sizeof(path));
@@ -175,6 +175,12 @@ static unsigned free_heap(void) {
 
 static void pick(const char *json, size_t len, const char *field, char *out, size_t size);
 
+static bool valid_server_state(const char *state) {
+    return strcmp(state, "uploaded") == 0 || strcmp(state, "transcribing") == 0 ||
+           strcmp(state, "summarizing") == 0 || strcmp(state, "done") == 0 ||
+           strcmp(state, "failed") == 0;
+}
+
 // ---------------------------------------------------------------- upload
 static result_t upload(uint16_t id, const nil_meta_t *m, const char *key) {
     char wav[32];
@@ -205,6 +211,10 @@ static result_t upload(uint16_t id, const nil_meta_t *m, const char *key) {
     if (!write_all(c, (const char *)header, sizeof(header))) goto done;
     if (fseek(f, NIL_WAV_HEADER_BYTES, SEEK_SET) != 0) goto done;
     for (uint32_t left = data; left > 0;) {
+        if (s_recording) {
+            r = RES_DEFERRED;
+            goto done;
+        }
         size_t k = left < CHUNK ? left : CHUNK;
         if (fread(buf, 1, k, f) != k) goto done;
         if (!write_all(c, buf, k)) goto done;
@@ -214,15 +224,16 @@ static result_t upload(uint16_t id, const nil_meta_t *m, const char *key) {
     f = NULL;
     if (esp_http_client_fetch_headers(c) < 0) goto done;
     int status = esp_http_client_get_status_code(c);
-    // 409: the key already holds other audio; follow what the server has.
-    r = status == 409 ? RES_OK : classify(status);
-    if (r == RES_OK && status != 409) {
+    r = classify(status);
+    if (r == RES_OK) {
         // Anything else answering 200 (a proxy page, a captive portal) is not the backend.
-        char state[16];
+        char state[16], record_id[64];
         int n = read_body(c, buf, CHUNK);
         pick(buf, (size_t)n, "status", state, sizeof(state));
-        if (!state[0]) {
-            ESP_LOGW(TAG, "R%04u upload answered without a status; is the backend deployed?", id);
+        pick(buf, (size_t)n, "id", record_id, sizeof(record_id));
+        if (!esp_http_client_is_complete_data_received(c) ||
+            !valid_server_state(state) || !record_id[0]) {
+            ESP_LOGW(TAG, "R%04u upload response did not acknowledge the recording", id);
             r = RES_RETRY;
         }
     }
@@ -280,7 +291,7 @@ static result_t get_state(const char *key, char *status, size_t ssize, char *tit
             int n = read_body(c, body, BODY_MAX);
             pick(body, (size_t)n, "status", status, ssize);
             pick(body, (size_t)n, "title", title, tsize);
-            if (!status[0]) r = RES_RETRY;
+            if (!valid_server_state(status)) r = RES_RETRY;
         }
     }
     if (r == RES_RETRY) ESP_LOGW(TAG, "%s: state check failed (HTTP %d)", key, code);
@@ -341,15 +352,27 @@ static void block(void) {
 
 // Returns true when the worker may go on with the next recording.
 static bool finish(uint16_t id, nil_meta_t *m, uint8_t new_state, result_t r) {
-    if (!wav_exists(id)) {
+    if (!nil_store_clip_exists(id)) {
         remove_sidecars(id);   // deleted meanwhile: drop what this job wrote
         return true;
     }
     if (new_state != m->state) {
         m->state = new_state;
-        if (nil_store_meta_write(id, m) != ESP_OK) ESP_LOGE(TAG, "R%04u: INF write failed", id);
+        if (nil_store_meta_write(id, m) == ESP_OK) {
+            if (m->audio_uploaded) {
+                if (nil_store_delete_audio(id) != ESP_OK) s_reclaim_pending = true;
+                else if (new_state == NIL_META_UPLOADED) {
+                    ESP_LOGI(TAG, "R%04u local audio reclaimed after upload", id);
+                }
+            }
+            emit();
+        } else {
+            ESP_LOGE(TAG, "R%04u: INF write failed", id);
+            if (r == RES_OK) r = RES_RETRY;
+        }
     }
     switch (r) {
+    case RES_DEFERRED: return false;
     case RES_AUTH:  block(); return false;
     case RES_RETRY: retry_later(); return false;
     default:      s_retry_ms = RETRY_MIN_MS; return true;
@@ -362,18 +385,21 @@ static bool send_pending(uint16_t id, nil_meta_t *m) {
     ESP_LOGI(TAG, "R%04u upload as %s, heap %u", id, key, free_heap());
     set_activity(id, NIL_STAGE_UPLOAD);
     result_t r = upload(id, m, key);
-    set_activity(0, NIL_STAGE_IDLE);
     uint8_t state = m->state;
     if (r == RES_OK) {
+        m->audio_uploaded = true;
+        m->duration_s = nil_store_audio_size(id) / NIL_STORE_BYTES_PER_SEC;
         state = NIL_META_UPLOADED;
         s_poll_ms = POLL_FIRST_MS;
         s_poll_at = now_ms() + POLL_FIRST_MS;
     } else if (r == RES_GONE) {
         state = NIL_META_GONE;
     } else if (r == RES_REJECTED) {
-        state = NIL_META_FAILED;
+        state = NIL_META_REJECTED;
     }
-    return finish(id, m, state, r);
+    bool go = finish(id, m, state, r);
+    set_activity(0, NIL_STAGE_IDLE);
+    return go;
 }
 
 // Poll one uploaded (or failed) recording. *busy is set while the server is still working.
@@ -383,16 +409,25 @@ static bool check_uploaded(uint16_t id, nil_meta_t *m, bool *busy) {
     result_t r = get_state(key, status, sizeof(status), title, sizeof(title));
     uint8_t state = m->state;
     if (r == RES_MISSING) {
-        ESP_LOGW(TAG, "R%04u unknown to the server; uploading again", id);
-        state = NIL_META_PENDING;
+        if (nil_store_audio_size(id)) {
+            ESP_LOGW(TAG, "R%04u unknown to the server; uploading again", id);
+            m->audio_uploaded = false;
+            state = NIL_META_PENDING;
+        } else {
+            state = NIL_META_GONE;
+        }
         r = RES_OK;
     } else if (r == RES_GONE) {
         state = NIL_META_GONE;
     } else if (r == RES_OK && strcmp(status, "done") == 0) {
-        set_activity(id, NIL_STAGE_FETCH);
         r = download(id, key, "/summary", "SUM");
-        if (r == RES_OK) r = download(id, key, "/transcript", "TXT");
-        set_activity(0, NIL_STAGE_IDLE);
+        if (r == RES_OK) {
+            // Check marks identify lines in the previous summary, if it existed.
+            char path[32];
+            nil_store_side_path(id, "CHK", path, sizeof(path));
+            unlink(path);
+            r = download(id, key, "/transcript", "TXT");
+        }
         if (r == RES_OK) {
             nil_meta_set_title(m, title, strlen(title));
             state = NIL_META_DONE;
@@ -404,7 +439,8 @@ static bool check_uploaded(uint16_t id, nil_meta_t *m, bool *busy) {
         state = NIL_META_UPLOADED;
         *busy = true;
     }
-    return finish(id, m, state, r);
+    bool go = finish(id, m, state, r);
+    return go;
 }
 
 // Give recordings made before the clock was set this boot their real start time.
@@ -414,7 +450,7 @@ static void fix_times(void) {
     uint32_t up = (uint32_t)(esp_timer_get_time() / 1000000);
     nil_clip_t *clips = malloc(sizeof(nil_clip_t) * NIL_STORE_MAX_CLIPS);
     if (!clips) return;
-    int n = nil_store_scan(clips, NIL_STORE_MAX_CLIPS);
+    int n = nil_store_scan(clips, NIL_STORE_MAX_CLIPS, 0);
     bool changed = false;
     for (int i = 0; i < n; i++) {
         nil_meta_t m;
@@ -430,36 +466,44 @@ static void fix_times(void) {
 // An undated recording from this boot waits a little for the network clock.
 static bool dated_enough(const nil_meta_t *m) {
     if (m->epoch || nil_store_now() || m->boot_id != nil_store_boot_id()) return true;
-    return s_online_since && now_ms() - s_online_since >= TIME_WAIT_MS;
+    return s_online_since && (int32_t)(now_ms() - s_online_since) >= TIME_WAIT_MS;
 }
 
 static bool can_work(void) {
-    return s_net_up && nil_net_online() && !s_blocked && due(s_retry_at);
+    return !s_recording && nil_net_online() && !s_blocked && due(s_retry_at);
 }
 
-// One pass over the recordings: uploads (oldest first), then due polls.
 static void work(void) {
     nil_clip_t *clips = malloc(sizeof(nil_clip_t) * NIL_STORE_MAX_CLIPS);
     if (!clips) return;
-    int n = nil_store_scan(clips, NIL_STORE_MAX_CLIPS);
     bool go = true;
-    for (int i = n - 1; i >= 0 && go && can_work(); i--) {
-        if (clips[i].state != NIL_META_PENDING || nil_audio_is_recording()) continue;
-        nil_meta_t m;
-        nil_store_meta_read(clips[i].id, &m);
-        if (m.state == NIL_META_PENDING && dated_enough(&m)) go = send_pending(clips[i].id, &m);
-    }
     bool poll = due(s_poll_at);
     bool recheck = due(s_failed_check_at);
     if (recheck) s_failed_check_at = now_ms() + FAILED_RECHECK_MS;
     bool busy = false, polled = false;
-    for (int i = n - 1; i >= 0 && go && can_work(); i--) {
-        uint8_t st = clips[i].state;
-        if (!(st == NIL_META_UPLOADED && poll) && !(st == NIL_META_FAILED && recheck)) continue;
-        nil_meta_t m;
-        nil_store_meta_read(clips[i].id, &m);
-        polled |= st == NIL_META_UPLOADED;
-        go = check_uploaded(clips[i].id, &m, &busy);
+    uint16_t before = UINT16_MAX;
+    while (go && can_work()) {
+        int n = nil_store_scan_before(clips, NIL_STORE_MAX_CLIPS, 0, before);
+        if (!n) break;
+        for (int i = n - 1; i >= 0 && go && can_work(); i--) {
+            uint16_t id = clips[i].id;
+            uint8_t state = clips[i].state;
+            nil_meta_t m;
+            if (state == NIL_META_PENDING && clips[i].data_bytes) {
+                if (nil_store_meta_read(id, &m) == ESP_OK && m.state == state && dated_enough(&m)) {
+                    go = send_pending(id, &m);
+                }
+            } else if ((state == NIL_META_UPLOADED && poll) || (state == NIL_META_FAILED && recheck)) {
+                set_activity(id, NIL_STAGE_FETCH);
+                if (nil_store_meta_read(id, &m) == ESP_OK && m.state == state) {
+                    polled |= state == NIL_META_UPLOADED;
+                    go = check_uploaded(id, &m, &busy);
+                }
+                set_activity(0, NIL_STAGE_IDLE);
+            }
+        }
+        if (n < NIL_STORE_MAX_CLIPS) break;
+        before = clips[n - 1].id;
     }
     if (polled) {
         s_poll_ms = busy ? (s_poll_ms * 2 > POLL_MAX_MS ? POLL_MAX_MS : s_poll_ms * 2) : POLL_FIRST_MS;
@@ -468,20 +512,58 @@ static void work(void) {
     free(clips);
 }
 
-static bool has_uploaded(void) {
-    nil_clip_t *clips = malloc(sizeof(nil_clip_t) * NIL_STORE_MAX_CLIPS);
-    if (!clips) return false;
-    int n = nil_store_scan(clips, NIL_STORE_MAX_CLIPS);
-    bool any = false;
-    for (int i = 0; i < n && !any; i++) any = clips[i].state == NIL_META_UPLOADED;
-    free(clips);
-    return any;
+static uint32_t delay_until(uint32_t now, uint32_t at) {
+    int32_t left = at ? (int32_t)(at - now) : 0;
+    return left > 0 ? (uint32_t)left : 0;
+}
+
+static uint32_t next_job(uint32_t now) {
+    if (!nil_net_configured() || s_recording) return NO_JOB;
+    // A newly associated station may need SNTP even with no recordings waiting.
+    uint32_t wait = nil_store_now() ? NO_JOB : delay_until(now, s_clock_retry_at);
+    if (s_online_since && !wait) {
+        wait = delay_until(now, s_online_since + TIME_WAIT_MS);
+    }
+
+    nil_clip_t *clips = s_blocked || !nil_store_ready() ? NULL :
+                        malloc(sizeof(nil_clip_t) * NIL_STORE_MAX_CLIPS);
+    if (clips) {
+        uint16_t before = UINT16_MAX;
+        while (wait) {
+            int n = nil_store_scan_before(clips, NIL_STORE_MAX_CLIPS, 0, before);
+            for (int i = 0; i < n && wait; ++i) {
+                const nil_clip_t *clip = &clips[i];
+                uint32_t delay;
+                if (clip->state == NIL_META_PENDING && clip->data_bytes) {
+                    nil_meta_t meta;
+                    if (nil_store_meta_read(clip->id, &meta) != ESP_OK) continue;
+                    delay = !s_online_since || dated_enough(&meta) ? 0 :
+                            delay_until(now, s_online_since + TIME_WAIT_MS);
+                } else if (clip->state == NIL_META_UPLOADED) {
+                    delay = delay_until(now, s_poll_at);
+                } else if (clip->state == NIL_META_FAILED) {
+                    delay = delay_until(now, s_failed_check_at);
+                } else {
+                    continue;
+                }
+                if (delay < wait) wait = delay;
+            }
+            if (n < NIL_STORE_MAX_CLIPS) break;
+            before = clips[n - 1].id;
+        }
+        free(clips);
+    } else if (!s_blocked && nil_store_ready() && wait > RETRY_MIN_MS) {
+        // A transient heap shortage must not strand pending work until the next recording.
+        wait = RETRY_MIN_MS;
+    }
+    uint32_t retry = delay_until(now, s_retry_at);
+    return wait != NO_JOB && wait < retry ? retry : wait;
 }
 
 static void log_queue(void) {
     nil_clip_t *clips = malloc(sizeof(nil_clip_t) * NIL_STORE_MAX_CLIPS);
     if (!clips) return;
-    int n = nil_store_scan(clips, NIL_STORE_MAX_CLIPS);
+    int n = nil_store_scan(clips, NIL_STORE_MAX_CLIPS, 0);
     int count[NIL_META_STATE_COUNT] = { 0 };
     for (int i = 0; i < n; i++) count[clips[i].state < NIL_META_STATE_COUNT ? clips[i].state : 0]++;
     free(clips);
@@ -490,32 +572,82 @@ static void log_queue(void) {
              count[NIL_META_FAILED]);
 }
 
-static void cloud_task(void *arg) {
-    (void)arg;
-    uint32_t wait = IDLE_MS;
-    log_queue();
-    for (;;) {
-        ulTaskNotifyTake(pdTRUE, pdMS_TO_TICKS(wait));
-        if (s_time_fix) {
-            s_time_fix = false;
-            fix_times();
+static uint32_t stop_wifi(uint32_t wait) {
+    esp_err_t err = nil_net_wifi_stop();
+    if (err != ESP_OK) {
+        ESP_LOGW(TAG, "Wi-Fi stop failed: %s", esp_err_to_name(err));
+        return RETRY_MIN_MS;
+    }
+    s_wifi_on = false;
+    s_online_since = 0;
+    return wait;
+}
+
+static uint32_t service_cloud(void) {
+    if (s_recording) return s_wifi_on ? stop_wifi(NO_JOB) : NO_JOB;
+
+    if (s_reclaim_pending) {
+        s_reclaim_pending = !nil_store_reclaim_audio();
+        emit();
+    }
+    if (atomic_exchange(&s_time_fix, false)) fix_times();
+
+    uint32_t now = now_ms();
+    if (s_wifi_on && nil_net_online()) {
+        if (!s_online_since) {
+            s_online_since = now ? now : 1;
+            if (!nil_store_now()) nil_net_sync_time();
         }
-        if (s_net_reset) {
-            s_net_reset = false;
-            s_retry_at = now_ms();
-            s_retry_ms = RETRY_MIN_MS;
-            s_poll_at = now_ms();
+        if (!nil_store_now() && due(s_clock_retry_at) &&
+            delay_until(now, s_online_since + TIME_WAIT_MS) == 0) {
+            s_clock_retry_at = now + CLOCK_RETRY_MS;
         }
         if (can_work()) work();
-        wait = IDLE_MS;
-        if (s_blocked || !s_net_up) continue;
-        if (!due(s_retry_at)) {
-            uint32_t left = s_retry_at - now_ms();
-            if (left < wait) wait = left;
-        } else if (has_uploaded()) {
-            uint32_t left = due(s_poll_at) ? 1 : s_poll_at - now_ms();
-            if (left < wait) wait = left;
+    } else if (s_online_since) {
+        s_online_since = 0;
+        s_wifi_started_at = now;
+    }
+
+    now = now_ms();
+    uint32_t wait = next_job(now);
+    if (s_wifi_on) {
+        if (s_recording || wait == NO_JOB) return stop_wifi(wait);
+        if (!nil_net_online()) {
+            uint32_t remaining = delay_until(now, s_wifi_started_at + WIFI_CONNECT_MS);
+            if (remaining) return remaining;
+            retry_later();
+            return stop_wifi(delay_until(now, s_retry_at));
         }
+        if (wait > WIFI_KEEP_MS) {
+            uint32_t clock_left = nil_store_now() || !due(s_clock_retry_at) ? 0 :
+                                  delay_until(now, s_online_since + TIME_WAIT_MS);
+            if (clock_left) return wait < clock_left ? wait : clock_left;
+            return stop_wifi(wait);
+        }
+        // A transient scan or request failure must not spin while the radio is on.
+        return wait ? wait : RETRY_MIN_MS;
+    }
+    if (s_recording) return NO_JOB;
+    if (wait) return wait;
+
+    esp_err_t err = nil_net_wifi_start();
+    if (err != ESP_OK) {
+        ESP_LOGW(TAG, "Wi-Fi start failed: %s", esp_err_to_name(err));
+        retry_later();
+        return delay_until(now_ms(), s_retry_at);
+    }
+    s_wifi_on = true;
+    s_wifi_started_at = now;
+    return WIFI_CONNECT_MS;
+}
+
+static void cloud_task(void *arg) {
+    (void)arg;
+    log_queue();
+    for (;;) {
+        uint32_t wait = service_cloud();
+        if (s_reclaim_pending && !s_recording && wait > RETRY_MIN_MS) wait = RETRY_MIN_MS;
+        ulTaskNotifyTake(pdTRUE, wait == NO_JOB ? portMAX_DELAY : pdMS_TO_TICKS(wait));
     }
 }
 
@@ -523,8 +655,9 @@ static void cloud_task(void *arg) {
 esp_err_t nil_cloud_init(nil_cloud_cb_t cb) {
     s_cb = cb;
     if (nil_store_ready()) {
+        s_reclaim_pending = !nil_store_reclaim_audio();
         nil_clip_t *clips = malloc(sizeof(nil_clip_t) * NIL_STORE_MAX_CLIPS);
-        int n = clips ? nil_store_scan(clips, NIL_STORE_MAX_CLIPS) : 0;
+        int n = clips ? nil_store_scan(clips, NIL_STORE_MAX_CLIPS, 0) : 0;
         for (int i = 0; i < n; i++) {
             nil_meta_t m;
             esp_err_t err = nil_store_meta_read(clips[i].id, &m);
@@ -533,8 +666,10 @@ esp_err_t nil_cloud_init(nil_cloud_cb_t cb) {
             nil_store_side_path(clips[i].id, "SUM", sum, sizeof(sum));
             // Older firmware finished recordings on the device itself (no .SUM):
             // send them to the server like new ones.
-            bool legacy = err == ESP_OK && m.state == NIL_META_DONE && stat(sum, &st) != 0;
+            bool legacy = err == ESP_OK && !m.audio_uploaded &&
+                          m.state == NIL_META_DONE && stat(sum, &st) != 0;
             if (err == ESP_OK && m.state != NIL_META_RECORDING && !legacy) continue;
+            if (!clips[i].data_bytes) continue;
             // Cut off by a reset, or made before sidecars existed: queue it with
             // a random boot id so its upload key is unique.
             if (err != ESP_OK) m.boot_id = esp_random();
@@ -545,8 +680,8 @@ esp_err_t nil_cloud_init(nil_cloud_cb_t cb) {
     }
     if (!NIL_API_BASE_URL[0] || !NIL_DEVICE_TOKEN[0]) {
         ESP_LOGW(TAG, "no device token in main/nil_secrets.h; recordings stay on the device");
+        // Network time is still useful for local recordings and TODO expiry.
         s_blocked = true;
-        return ESP_ERR_INVALID_STATE;
     }
     if (xTaskCreate(cloud_task, "nil_cloud", TASK_STACK, NULL, 3, &s_task) != pdPASS) {
         return ESP_ERR_NO_MEM;
@@ -558,14 +693,8 @@ void nil_cloud_kick(void) {
     if (s_task) xTaskNotifyGive(s_task);
 }
 
-void nil_cloud_net_changed(bool online) {
-    if (online && !s_net_up) {
-        s_online_since = now_ms() | 1;
-        s_net_reset = true;
-    } else if (!online) {
-        s_online_since = 0;
-    }
-    s_net_up = online;
+void nil_cloud_set_recording(bool recording) {
+    s_recording = recording;
     nil_cloud_kick();
 }
 

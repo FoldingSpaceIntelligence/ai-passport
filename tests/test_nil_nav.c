@@ -23,14 +23,30 @@ static void test_card(void) {
     assert(nil_nav_key(&n, NIL_KEY_DOWN_LONG) == NIL_EFFECT_NET_FORGET && n.page == NIL_PAGE_NET);
     assert(nil_nav_key(&n, NIL_KEY_OK_LONG) == NIL_EFFECT_CLOSE_NET && n.page == NIL_PAGE_CARD);
 
-    // While recording, long OK keeps the card (and its dot) on screen.
-    n.recording = true;
-    assert(nil_nav_key(&n, NIL_KEY_OK_LONG) == NIL_EFFECT_NONE && n.page == NIL_PAGE_CARD);
-    assert(nil_nav_key(&n, NIL_KEY_DOWN_LONG) == NIL_EFFECT_NONE && n.page == NIL_PAGE_CARD);
-    assert(nil_nav_key(&n, NIL_KEY_UP) == NIL_EFFECT_AVATAR_PLAY);
-    assert(nil_nav_key(&n, NIL_KEY_OK) == NIL_EFFECT_RECORD_TOGGLE);
-    n.recording = false;
     assert(nil_nav_key(&n, NIL_KEY_OK_LONG) == NIL_EFFECT_SHOW_LIST && n.page == NIL_PAGE_LIST);
+}
+
+static void test_recording_navigation(void) {
+    nil_nav_t n;
+    nil_nav_init(&n);
+    n.recording = true;
+    assert(nil_nav_key(&n, NIL_KEY_DOWN_LONG) == NIL_EFFECT_NONE && n.page == NIL_PAGE_CARD);
+    assert(nil_nav_key(&n, NIL_KEY_OK_LONG) == NIL_EFFECT_SHOW_LIST && n.page == NIL_PAGE_LIST);
+    // The pinned status row contributes no selectable recording.
+    assert(nil_nav_key(&n, NIL_KEY_OK) == NIL_EFFECT_NONE && n.page == NIL_PAGE_LIST);
+
+    nil_nav_set_count(&n, 4);
+    assert(nil_nav_key(&n, NIL_KEY_DOWN) == NIL_EFFECT_LIST_MOVED && n.index == 1);
+    assert(nil_nav_key(&n, NIL_KEY_OK) == NIL_EFFECT_OPEN_CLIP && n.page == NIL_PAGE_DETAIL);
+    n.action = NIL_ACTION_SUMMARY;
+    assert(nil_nav_key(&n, NIL_KEY_OK) == NIL_EFFECT_OPEN_READER && n.page == NIL_PAGE_READER);
+    assert(nil_nav_key(&n, NIL_KEY_OK_LONG) == NIL_EFFECT_CLOSE_READER && n.page == NIL_PAGE_DETAIL);
+    assert(nil_nav_key(&n, NIL_KEY_OK_LONG) == NIL_EFFECT_CLOSE_CLIP && n.page == NIL_PAGE_LIST);
+    assert(nil_nav_key(&n, NIL_KEY_DOWN_LONG) == NIL_EFFECT_NONE && n.page == NIL_PAGE_LIST);
+    assert(nil_nav_key(&n, NIL_KEY_OK_LONG) == NIL_EFFECT_OPEN_TODO && n.page == NIL_PAGE_TODO);
+    assert(nil_nav_key(&n, NIL_KEY_OK_LONG) == NIL_EFFECT_SHOW_CARD && n.page == NIL_PAGE_CARD);
+    assert(n.recording);
+    assert(nil_nav_key(&n, NIL_KEY_OK) == NIL_EFFECT_RECORD_TOGGLE);
 }
 
 static void test_list_and_detail(void) {
@@ -38,10 +54,11 @@ static void test_list_and_detail(void) {
     nil_nav_init(&n);
     nil_nav_key(&n, NIL_KEY_OK_LONG);
 
-    // Empty list: nothing to select or open; long OK goes back.
+    // The top-level cycle works even when the recording list is empty.
     assert(nil_nav_key(&n, NIL_KEY_UP_LONG) == NIL_EFFECT_NONE);   // card only
     assert(nil_nav_key(&n, NIL_KEY_DOWN) == NIL_EFFECT_NONE);
     assert(nil_nav_key(&n, NIL_KEY_OK) == NIL_EFFECT_NONE && n.page == NIL_PAGE_LIST);
+    assert(nil_nav_key(&n, NIL_KEY_OK_LONG) == NIL_EFFECT_OPEN_TODO && n.page == NIL_PAGE_TODO);
     assert(nil_nav_key(&n, NIL_KEY_OK_LONG) == NIL_EFFECT_SHOW_CARD && n.page == NIL_PAGE_CARD);
 
     nil_nav_key(&n, NIL_KEY_OK_LONG);
@@ -110,6 +127,32 @@ static void test_list_window(void) {
     assert(nil_nav_list_top(5, 10, 0) == 0);
 }
 
+static void test_todos(void) {
+    nil_nav_t n;
+    nil_nav_init(&n);
+    nil_nav_key(&n, NIL_KEY_OK_LONG);
+    nil_nav_set_count(&n, 3);
+    nil_nav_key(&n, NIL_KEY_DOWN);
+    assert(nil_nav_key(&n, NIL_KEY_DOWN_LONG) == NIL_EFFECT_NONE && n.page == NIL_PAGE_LIST);
+    assert(nil_nav_key(&n, NIL_KEY_OK_LONG) == NIL_EFFECT_OPEN_TODO);
+    assert(n.page == NIL_PAGE_TODO && n.index == 1 && n.todo_index == 0);
+    assert(nil_nav_key(&n, NIL_KEY_OK) == NIL_EFFECT_NONE);
+    nil_nav_set_todo_count(&n, 5);
+    for (uint16_t i = 1; i <= 4; i++) {
+        assert(nil_nav_key(&n, NIL_KEY_DOWN) == NIL_EFFECT_TODO_MOVED && n.todo_index == i);
+    }
+    assert(nil_nav_key(&n, NIL_KEY_DOWN) == NIL_EFFECT_NONE);
+    assert(nil_nav_key(&n, NIL_KEY_OK) == NIL_EFFECT_TODO_CHECK && n.page == NIL_PAGE_TODO);
+    assert(nil_nav_key(&n, NIL_KEY_UP) == NIL_EFFECT_TODO_MOVED && n.todo_index == 3);
+    nil_nav_set_todo_count(&n, 2);
+    assert(n.todo_index == 1);
+    nil_nav_set_todo_count(&n, 0);
+    assert(n.todo_index == 0);
+    assert(nil_nav_key(&n, NIL_KEY_OK_LONG) == NIL_EFFECT_SHOW_CARD && n.page == NIL_PAGE_CARD);
+    assert(nil_nav_key(&n, NIL_KEY_OK_LONG) == NIL_EFFECT_SHOW_LIST && n.page == NIL_PAGE_LIST);
+    assert(n.index == 1);
+}
+
 static void test_seek(void) {
     const uint32_t bps = 16000;           // 8 kHz, 16-bit mono
     const uint32_t total = 65 * bps;      // 1:05
@@ -122,8 +165,10 @@ static void test_seek(void) {
 
 int main(void) {
     test_card();
+    test_recording_navigation();
     test_list_and_detail();
     test_list_window();
+    test_todos();
     test_seek();
     puts("test_nil_nav: PASS");
     return 0;

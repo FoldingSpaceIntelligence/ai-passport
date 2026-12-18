@@ -3,9 +3,9 @@
 // Keys:
 //   Card    UP/DOWN play the avatar; long UP cycles the screen brightness; OK
 //           starts or stops recording; long OK opens the recording list; long
-//           DOWN opens Wi-Fi setup (both ignored while recording, so the
-//           recording dot stays visible).
-//   List    UP/DOWN select; OK opens the selected recording; long OK returns to the card.
+//           DOWN opens Wi-Fi setup when idle (setup requires a restart).
+//   List    UP/DOWN select; OK opens the recording; long OK opens todos.
+//   Todo    UP/DOWN select; OK toggles the check mark; long OK opens the card.
 //   Detail  UP/DOWN select an action; OK runs it; long OK returns to the list.
 //   Reader  UP/DOWN turn the page (OK also turns forward); long OK returns to the detail.
 //   Wi-Fi   long DOWN forgets the saved network; long OK returns to the card.
@@ -20,6 +20,7 @@ typedef enum {
     NIL_PAGE_DETAIL,
     NIL_PAGE_READER,
     NIL_PAGE_NET,
+    NIL_PAGE_TODO,
 } nil_page_t;
 
 typedef enum {
@@ -45,7 +46,7 @@ typedef enum {
     NIL_EFFECT_NONE = 0,
     NIL_EFFECT_AVATAR_PLAY,     // card: play the avatar once
     NIL_EFFECT_RECORD_TOGGLE,   // card: start or stop recording
-    NIL_EFFECT_SHOW_CARD,       // page changed to the card (from the list)
+    NIL_EFFECT_SHOW_CARD,       // page changed to the card (from todos)
     NIL_EFFECT_SHOW_LIST,       // page changed to the list (from the card)
     NIL_EFFECT_LIST_MOVED,      // list selection changed
     NIL_EFFECT_OPEN_CLIP,       // page changed to the detail of `index`
@@ -60,12 +61,17 @@ typedef enum {
     NIL_EFFECT_OPEN_NET,        // page changed from the card to Wi-Fi setup
     NIL_EFFECT_CLOSE_NET,       // page changed from Wi-Fi setup back to the card
     NIL_EFFECT_NET_FORGET,      // Wi-Fi setup: forget the saved network
+    NIL_EFFECT_OPEN_TODO,
+    NIL_EFFECT_TODO_MOVED,
+    NIL_EFFECT_TODO_CHECK,
 } nil_effect_t;
 
 typedef struct {
     nil_page_t page;
     uint16_t count;      // recordings in the list
     uint16_t index;      // selected recording
+    uint16_t todo_count;
+    uint16_t todo_index;
     uint8_t action;      // selected detail action (nil_action_t)
     bool recording;
 } nil_nav_t;
@@ -75,6 +81,7 @@ nil_effect_t nil_nav_key(nil_nav_t *n, nil_key_t key);
 
 // Update the number of recordings (after a scan or delete) and keep the selection valid.
 void nil_nav_set_count(nil_nav_t *n, uint16_t count);
+void nil_nav_set_todo_count(nil_nav_t *n, uint16_t count);
 
 // The open clip was deleted: return to the list with the selection kept in range.
 void nil_nav_clip_deleted(nil_nav_t *n, uint16_t new_count);

@@ -535,12 +535,17 @@ esp_err_t bsp_audio_prepare_deep_sleep(void) {
 
 esp_err_t bsp_audio_wake(void) {
     if (!s_initialized || !s_sleeping) return ESP_OK;
+    return bsp_audio_wake_format(s_hz ? s_hz : AUDIO_DEFAULT_HZ,
+                                 s_bits ? s_bits : AUDIO_DEFAULT_BITS,
+                                 s_ch ? s_ch : AUDIO_DEFAULT_CH);
+}
 
-    // 允许内部格式设置重新 open codec；失败时再次 close，避免留下半唤醒状态。
+esp_err_t bsp_audio_wake_format(uint32_t hz, uint8_t bits, uint8_t ch) {
+    if (!s_sleeping) return bsp_audio_set_format(hz, bits, ch);
+
+    // Reopen directly in the requested format; a failed wake must stay suspended.
     s_sleeping = false;
-    esp_err_t e = bsp_audio_set_format(s_hz ? s_hz : AUDIO_DEFAULT_HZ,
-                             s_bits ? s_bits : AUDIO_DEFAULT_BITS,
-                             s_ch ? s_ch : AUDIO_DEFAULT_CH);
+    esp_err_t e = bsp_audio_set_format(hz, bits, ch);
     if (e != ESP_OK) {
         s_opened = false;
         s_sleeping = true;
