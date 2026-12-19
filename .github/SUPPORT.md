@@ -2,6 +2,12 @@ English | [简体中文](/.github/SUPPORT.zh_CN.md)
 
 # Support
 
+**FoldingSpace AI Passport** is maintained by FoldingSpace Intelligence as a
+downstream edition of FoloToy AI Passport. For bugs or questions about our DSH AI
+Passport plugin and other downstream changes, use this repository's Issues and
+Discussions. FoloToy's original hardware documentation remains linked below as
+upstream reference.
+
 FoloToy AI Passport is open-source hardware and firmware. The community can help
 confirm reproducible issues and discuss improvements, but one-to-one
 troubleshooting for every custom hardware setup or commercial support is not

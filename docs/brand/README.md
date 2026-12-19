@@ -2,6 +2,11 @@
   <a href="README.zh_CN.md">简体中文</a> · <strong>English</strong>
 </p>
 
+> **Upstream FoloToy brand reference.** These are the original FoloToy AI Passport
+> product visuals, retained for attribution and hardware/reference context. They
+> are not FoldingSpace Intelligence trademarks. For the downstream project
+> identity and DSH companion, see [the repository README](/docs/README.md).
+
 # AI Passport Brand Visuals
 
 This directory holds official product and brand visual references for the AI Passport. Use these images as the visual baselines when generating marketing or showcase renders with AI image tools.

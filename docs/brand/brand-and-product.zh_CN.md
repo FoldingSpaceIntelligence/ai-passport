@@ -2,6 +2,11 @@
   <strong>简体中文</strong> · <a href="brand-and-product.md">English</a>
 </p>
 
+> **上游参考。** 本文档继承自 FoloToy AI Passport，说明 FoloToy 的原始产品品牌与
+> 公共资源。FoldingSpace Intelligence 下游版本及其 DSH 插件见
+> [仓库 README](/docs/README.zh_CN.md)；FoloToy 的版权与品牌归属在 README 与
+> LICENSE 中完整保留并致谢。
+
 # 品牌与产品说明（Brand & Product Info）
 
 > **面向读者**：用户、开发者、AI agent 以及任何想了解 AI Passport 品牌与产品的人

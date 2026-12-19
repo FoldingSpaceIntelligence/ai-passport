@@ -2,11 +2,12 @@ English | [简体中文](/.github/CONTRIBUTING.zh_CN.md)
 
 # Contributing
 
-Thank you for contributing to FoloToy AI Passport — code, documentation,
-firmware, and feedback. This repository is the development baseline for
-open-source wearable AI hardware designed for AI agents. It is often forked for
-second development; the fork conventions are in
-[`docs/fork-guide.md`](/docs/fork-guide.md).
+Thank you for contributing to **FoldingSpace AI Passport** — code, documentation,
+firmware, and feedback. This repository is maintained by FoldingSpace Intelligence
+as a downstream edition of [FoloToy AI Passport](https://github.com/FoloToy/ai-passport).
+The original hardware baseline and upstream copyright stay intact; our DSH AI
+Passport plugin and downstream changes are described in the
+[README](/docs/README.md).
 
 ## Before you start
 

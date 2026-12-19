@@ -2,6 +2,11 @@
 
 # 使用支持
 
+FoloToy AI Passport 是开源硬件与固件，**FoldingSpace AI Passport** 由
+FoldingSpace Intelligence 维护，是其下游版本。关于我们的 DSH AI Passport 插件及
+其他下游改动，请使用本仓库的 Issues 与 Discussions；以下 FoloToy 原始硬件文档仍作为
+上游参考保留。
+
 FoloToy AI Passport 是开源硬件与固件。社区可以帮助确认可复现的问题和改进方向，
 但不承诺为每个自定义硬件环境提供一对一排障或商业服务支持。
 

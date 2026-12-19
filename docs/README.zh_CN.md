@@ -1,17 +1,10 @@
 [English](/docs/README.md) · **简体中文**
 
-<h1 align="center">FoloToy AI PASSPORT</h1>
+<h1 align="center">FoldingSpace AI Passport</h1>
 
 <p align="center">
-  <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="/assets/images/logo-wordmark-dark.png">
-    <img src="/assets/images/logo-wordmark.png" alt="FoloToy 字标" width="128">
-  </picture>
-</p>
-
-<p align="center">
-  <strong>戴上它，刷入固件，把它变成任何你想要的东西。</strong><br>
-  简单开放，人人可造。
+  <strong>一张开放可穿戴的 AI 通行证，在开放中共建。</strong><br>
+  从 FoloToy 的开放硬件基础，走向懂上下文的 AI 电子工牌。
 </p>
 
 <p align="center">
@@ -22,7 +15,8 @@
 </p>
 
 <p align="center">
-  <a href="https://ai-passport.folotoy.cn/">产品官网</a> ·
+  <a href="https://foldingspace.tech/">FoldingSpace</a> ·
+  <a href="#dsh-ai-passport-插件">DSH 插件</a> ·
   <a href="#用一句需求开始开发">开始开发</a> ·
   <a href="/docs/reference/README.zh_CN.md">社区作品</a> ·
   <a href="#文档索引">开发文档</a>
@@ -30,22 +24,43 @@
 
 ---
 
-**FoloToy AI Passport** 是开放的可穿戴 AI 平台，人人都可以动手改造、自由创作。
-从一个简单想法开始，打造专属体验——无论是随身伙伴、小工具、游戏，还是任何新点子。
+**FoldingSpace AI Passport** 由 **FoldingSpace Intelligence** 维护，是开源
+[FoloToy AI Passport](https://github.com/FoloToy/ai-passport) 的下游版本。
+我们保留上游的硬件基线与工程约定，并在其上构建自己的 AI Agent 与 Context Hub
+工作，包括 [DSH AI 工牌插件](#dsh-ai-passport-插件)。
+
+> [!NOTE]
+> **上游致谢。** 原始硬件设计、固件基线、文档与 FoloToy 品牌来自 FoloToy。
+> 本 fork 保留 [LICENSE](/LICENSE) 中的上游 MIT 版权声明，并为我们的改动补充
+> FoldingSpace Intelligence 版权。FoloToy 名称与标志归 FoloToy 所有；
+> `ai-passport.folotoy.cn` 上的链接是上游产品资源，并非 FoldingSpace 运营的服务。
 
 <p align="center">
-  <img src="/assets/images/home.jpg" alt="FoloToy AI Passport 可穿戴设备的正面、侧面和背面展示。" width="100%">
+  <img src="/assets/images/home.jpg" alt="来自上游项目的 AI Passport 可穿戴设备参考图，展示正面、侧面和背面。" width="100%">
 </p>
 
 | 开放自由，随心改造 | 人人都能开始 | 创造专属玩法 |
 | --- | --- | --- |
 | 开放固件与可复用示例，为你的创意留出发挥空间。 | 从一个简单想法出发，跟随清晰指南把它变成现实。 | 打造随身伙伴、小工具、游戏，或任何你能想到的东西。 |
 
+## DSH AI Passport 插件
+
+本仓库同时提供 **`@foldingspaceintelligence/dsh-ai-passport`**，这是
+[DeepSeek Harness](https://github.com/deepseek-ai) 的 AI 电子工牌插件。0.1.0 版本
+可以识别 USB 连接的工牌、展示官方蓝牙配网指引、生成或接受一次性 Context Hub
+入网码、用飞书身份绑定工牌，并提供电脑端通知收件箱与确认收到回执。
+
+当前版本是**电脑端配套**，还没有通过 USB 直接向工牌写入 Wi‑Fi 或令牌。固件端消费
+通知、审批结果与语音反馈是后续里程碑。插件元数据见 [`package.json`](/package.json)，
+核心代码见 [`passport.js`](/passport.js) 与 [`client.js`](/client.js)。运行
+`node --test *.test.js` 可执行插件测试。
+
 ## 找到你的起点
 
 | 我想要…… | 从这里开始 |
 | --- | --- |
-| 使用设备、体验官方玩法 | [快速上手](https://ai-passport.folotoy.cn/guides/getting-started/) · [官方玩法](https://ai-passport.folotoy.cn/plays/) |
+| 使用设备、体验原始玩法 | [FoloToy 上游：快速上手](https://ai-passport.folotoy.cn/guides/getting-started/) · [上游玩法库](https://ai-passport.folotoy.cn/plays/) |
+| 安装、使用我们的 DSH 工牌插件 | [DSH AI 工牌插件](#dsh-ai-passport-插件) |
 | 让 AI 开发自定义应用 | [Agent 规范](/AGENTS.zh_CN.md) · [AI 开发指南](/docs/development/ai-guide.zh_CN.md) · [必需技能](/skills/README.zh_CN.md) |
 | 准备环境、编译固件 | [环境准备](/docs/development/engineering/environment-setup.zh_CN.md) · [构建与测试](/docs/development/engineering/build-and-test.zh_CN.md) |
 | 了解硬件、参与贡献 | [硬件指南](/docs/hardware-design/AI_HARDWARE_DEVELOPMENT_GUIDE.zh_CN.md) · [贡献指南](/.github/CONTRIBUTING.zh_CN.md) |
@@ -64,7 +79,7 @@
 复制这段提示词，替换成你的创意：
 
 ```text
-请为 FoloToy AI Passport 开发一个离线习惯打卡应用。
+请为 FoldingSpace AI Passport 开发一个离线习惯打卡应用。
 使用三个实体按键和 240×320 屏幕，记录保存在掉电不丢失的存储中。
 从 `main` 开始，创建 `feature/*` 分支并在该分支上开发。
 遵守 AGENTS.md 和 docs/hardware-design/AI_HARDWARE_DEVELOPMENT_GUIDE.md。
@@ -206,11 +221,13 @@ LICENSE                  仓库许可证
 | [Wi-Fi 配网](/docs/development/engineering/wifi-provisioning.zh_CN.md) | 蓝牙配网实现参考与配套小程序 |
 | [社区作品与经验](/docs/reference/README.zh_CN.md) | `docs/reference/<username>/` 下的应用档案和可复用知识 |
 | [参与贡献](/docs/contribution/README.zh_CN.md) | 文档、提交与 Pull Request 约定 |
-| [品牌素材](/docs/brand/README.zh_CN.md) | 产品视觉参考与[品牌说明](/docs/brand/brand-and-product.zh_CN.md) |
+| [FoloToy 上游品牌参考](/docs/brand/README.zh_CN.md) | 原始产品视觉参考与品牌语言，保留署名 |
 | [Fork 指南](/docs/fork-guide.zh_CN.md) · [更新记录](/docs/CHANGELOG.zh_CN.md) | 下游工作流与版本历史 |
 
 ---
 
 [参与贡献](/.github/CONTRIBUTING.zh_CN.md) · [获取帮助](/.github/SUPPORT.zh_CN.md) · [行为准则](/.github/CODE_OF_CONDUCT.zh_CN.md) · [安全说明](/.github/SECURITY.zh_CN.md) · [MIT 许可证](/LICENSE)
+
+下游维护：[FoldingSpace Intelligence](https://foldingspace.tech/)。上游项目：[FoloToy AI Passport](https://github.com/FoloToy/ai-passport)。FoloToy 的原始版权与许可证声明完整保留；我们的改动见本 README 与提交历史。
 
 AI 助手请从 [`AGENTS.md`](/AGENTS.md) 开始，再按任务路由读取相关文档。

@@ -2,6 +2,12 @@
   <a href="brand-and-product.zh_CN.md">简体中文</a> · <strong>English</strong>
 </p>
 
+> **Upstream reference.** This document is retained from FoloToy AI Passport and
+> describes FoloToy's original product brand and public resources. The
+> FoldingSpace Intelligence downstream edition and its DSH plugin are described
+> in [the repository README](/docs/README.md); FoloToy's copyright and brand
+> ownership are preserved and acknowledged there.
+
 # Brand and Product Information
 
 This document defines public brand and product language. For engineering facts, use [product specifications](../hardware-design/specifications.md), the [hardware guide](../hardware-design/AI_HARDWARE_DEVELOPMENT_GUIDE.md), and `components/bsp/include/bsp_pins.h`.

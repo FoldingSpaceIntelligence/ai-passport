@@ -1,17 +1,10 @@
 **English** · [简体中文](/docs/README.zh_CN.md)
 
-<h1 align="center">FoloToy AI PASSPORT</h1>
+<h1 align="center">FoldingSpace AI Passport</h1>
 
 <p align="center">
-  <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="/assets/images/logo-wordmark-dark.png">
-    <img src="/assets/images/logo-wordmark.png" alt="FoloToy wordmark" width="128">
-  </picture>
-</p>
-
-<p align="center">
-  <strong>Wear it. Flash it. Make it anything.</strong><br>
-  Simple and open. Anyone can build.
+  <strong>An open wearable AI platform, built in the open.</strong><br>
+  From FoloToy's open hardware foundation to a context-aware AI badge.
 </p>
 
 <p align="center">
@@ -22,7 +15,8 @@
 </p>
 
 <p align="center">
-  <a href="https://ai-passport.folotoy.cn/en/">Website</a> ·
+  <a href="https://foldingspace.tech/">FoldingSpace</a> ·
+  <a href="#dsh-ai-passport-plugin">DSH plugin</a> ·
   <a href="#start-development-with-one-requirement">Start building</a> ·
   <a href="/docs/reference/README.md">Community projects</a> ·
   <a href="#documentation-index">Documentation</a>
@@ -30,23 +24,50 @@
 
 ---
 
-**FoloToy AI Passport** is an open wearable AI platform made for people to shape,
-remix, and create. Start with a simple idea, build your own experience, and make
-it anything—from a pocket companion to something no one has imagined yet.
+**FoldingSpace AI Passport** is maintained by **FoldingSpace Intelligence** as a
+downstream edition of the open-source
+[FoloToy AI Passport](https://github.com/FoloToy/ai-passport). We keep the
+upstream hardware baseline and engineering contract while building our own AI
+agent and Context Hub work on top, including the
+[DSH AI Passport plugin](#dsh-ai-passport-plugin).
+
+> [!NOTE]
+> **Upstream credit.** The original hardware design, firmware baseline,
+> documentation, and FoloToy brand come from FoloToy. This fork retains the
+> upstream MIT notice in [LICENSE](/LICENSE) and adds FoldingSpace Intelligence's
+> copyright for our changes. “FoloToy” and its logos belong to FoloToy; links to
+> `ai-passport.folotoy.cn` are upstream product resources, not
+> FoldingSpace-operated services.
 
 <p align="center">
-  <img src="/assets/images/home.jpg" alt="FoloToy AI Passport wearable device shown from the front, side, and back." width="100%">
+  <img src="/assets/images/home.jpg" alt="AI Passport wearable device reference from the upstream project, shown from the front, side, and back." width="100%">
 </p>
 
 | Open and remixable | Easy to start | Yours to create |
 | --- | --- | --- |
 | Open firmware and reusable examples give you room to shape your own experience. | Start from an idea and follow clear guides to make it real, even if this is your first build. | Make a companion, a tool, a game—or anything you can imagine. |
 
+## DSH AI Passport plugin
+
+This repository also packages the **`@foldingspaceintelligence/dsh-ai-passport`**
+plugin for [DeepSeek Harness](https://github.com/deepseek-ai). Version 0.1.0
+discovers a USB-attached badge, shows the official Bluetooth Wi-Fi provisioning
+guidance, generates or accepts a one-time Context Hub enrollment code, binds the
+badge to the owner's Feishu identity, and provides a host-side notification
+inbox with acknowledgement.
+
+The current release is a **host companion**: it does not yet write Wi-Fi
+credentials or tokens into the badge over USB. Direct firmware delivery,
+approval responses, and voice feedback are the next milestones. See the plugin
+metadata in [`package.json`](/package.json), [`passport.js`](/passport.js), and
+[`client.js`](/client.js). Run the plugin tests with `node --test *.test.js`.
+
 ## Find your starting point
 
 | I want to… | Start here |
 | --- | --- |
-| Use the device or try an official play | [Getting started](https://ai-passport.folotoy.cn/guides/getting-started/) · [Official plays](https://ai-passport.folotoy.cn/plays/) |
+| Use the device or try an original play | [FoloToy upstream: getting started](https://ai-passport.folotoy.cn/guides/getting-started/) · [official plays](https://ai-passport.folotoy.cn/plays/) |
+| Install and use our DSH badge companion | [DSH AI Passport plugin](#dsh-ai-passport-plugin) |
 | Build a custom application with AI | [Agent instructions](/AGENTS.md) · [AI development guide](/docs/development/ai-guide.md) · [Required skills](/skills/README.md) |
 | Prepare my environment and build firmware | [Environment setup](/docs/development/engineering/environment-setup.md) · [Build and test](/docs/development/engineering/build-and-test.md) |
 | Explore the board or contribute | [Hardware guide](/docs/hardware-design/AI_HARDWARE_DEVELOPMENT_GUIDE.md) · [Contributing](/.github/CONTRIBUTING.md) |
@@ -65,7 +86,7 @@ it anything—from a pocket companion to something no one has imagined yet.
 Copy this prompt and adapt it to your idea:
 
 ```text
-Build an offline habit-tracking application for FoloToy AI Passport.
+Build an offline habit-tracking application for FoldingSpace AI Passport.
 Use the three physical buttons and the 240×320 display, and preserve records across power loss.
 Start from `main`, create a `feature/*` branch, and develop the application there.
 Follow AGENTS.md and docs/hardware-design/AI_HARDWARE_DEVELOPMENT_GUIDE.md.
@@ -212,11 +233,13 @@ provide reference material. Choose the entry that matches your task.
 | [Wi-Fi provisioning](/docs/development/engineering/wifi-provisioning.md) | Bluetooth provisioning reference and companion mini program |
 | [Community projects and experience](/docs/reference/README.md) | Playbooks and reusable knowledge under `docs/reference/<username>/` |
 | [Contributing](/docs/contribution/README.md) | Documentation, commits, and pull-request conventions |
-| [Brand assets](/docs/brand/README.md) | Product visual references and [brand language](/docs/brand/brand-and-product.md) |
+| [Upstream FoloToy brand reference](/docs/brand/README.md) | Original product visual references and brand language, retained with attribution |
 | [Fork guide](/docs/fork-guide.md) · [Changelog](/docs/CHANGELOG.md) | Downstream workflows and release history |
 
 ---
 
 [Contribute](/.github/CONTRIBUTING.md) · [Get help](/.github/SUPPORT.md) · [Code of conduct](/.github/CODE_OF_CONDUCT.md) · [Security](/.github/SECURITY.md) · [MIT License](/LICENSE)
+
+Downstream maintenance: [FoldingSpace Intelligence](https://foldingspace.tech/). Upstream project: [FoloToy AI Passport](https://github.com/FoloToy/ai-passport). FoloToy's original copyright and license notice are preserved; our changes are identified in this README and in the commit history.
 
 AI agents: start with [`AGENTS.md`](/AGENTS.md) and follow its task-specific routing.

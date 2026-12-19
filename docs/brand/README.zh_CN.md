@@ -2,6 +2,10 @@
   <a href="README.md">English</a> · <strong>简体中文</strong>
 </p>
 
+> **FoloToy 上游品牌参考。** 这些是原始 FoloToy AI Passport 的产品视觉素材，为署名
+> 与硬件/参考语境而保留，并非 FoldingSpace Intelligence 的商标。下游项目身份与
+> DSH 配套插件见[仓库 README](/docs/README.zh_CN.md)。
+
 # AI Passport 品牌视觉素材
 
 本目录存放 AI Passport 的官方产品与品牌视觉参考图。用 AI 图像工具生成市场宣传图或展示效果图时，请以这些图片作为视觉基线。

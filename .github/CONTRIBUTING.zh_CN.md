@@ -2,9 +2,10 @@
 
 # 贡献指南
 
-感谢你为 FoloToy AI Passport 贡献代码、文档、固件和反馈。本仓库是面向 AI agent 的
-开源可穿戴 AI 硬件的开发基线。它常被 fork 后二次开发，fork 用户约定见
-[`docs/fork-guide.zh_CN.md`](/docs/fork-guide.zh_CN.md)。
+感谢你为 **FoldingSpace AI Passport** 贡献代码、文档、固件和反馈。本仓库由
+FoldingSpace Intelligence 维护，是 [FoloToy AI Passport](https://github.com/FoloToy/ai-passport)
+的下游版本。原始硬件基线与上游版权保持完整；我们的 DSH AI Passport 插件及下游改动
+见 [README](/docs/README.zh_CN.md)。
 
 ## 开始之前
 

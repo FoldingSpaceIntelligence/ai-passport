@@ -7,7 +7,11 @@
 
 ## 报告渠道
 
-首选 GitHub 的私密漏洞报告入口：
+对于 FoldingSpace Intelligence 的下游新增内容（例如 DSH AI Passport 插件），请使用
+**本仓库的 Security → Report a vulnerability** 私密漏洞报告入口。如果该入口不可用，
+请联系 `developer@foldingspace.tech`；不要在公开 issue 中写入利用细节。
+
+FoloToy 原始固件基线中的漏洞，首选上游 GitHub 私密漏洞报告入口：
 
 <https://github.com/FoloToy/ai-passport/security/advisories/new>
 

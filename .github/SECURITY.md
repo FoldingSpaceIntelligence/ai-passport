@@ -8,7 +8,13 @@ chat.
 
 ## Reporting a vulnerability
 
-The preferred channel is GitHub's private vulnerability reporting form:
+For vulnerabilities in FoldingSpace Intelligence's downstream additions (for
+example the DSH AI Passport plugin), use **this repository's Security → Report a
+vulnerability** private advisory form. If that form is unavailable, contact
+`developer@foldingspace.tech` without sending exploit details in a public issue.
+
+For vulnerabilities in the original FoloToy firmware baseline, the upstream
+preferred channel is GitHub's private vulnerability reporting form:
 
 <https://github.com/FoloToy/ai-passport/security/advisories/new>
 
