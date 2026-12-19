@@ -11,3 +11,6 @@ managed_components/
 /.agents/skills/passport-build
 /.agents/skills/passport-device-test
 /.agents/skills/passport-debug
+
+# Local API keys for the Nil Passport cloud worker (template: main/nil_secrets.example.h).
+/main/nil_secrets.h

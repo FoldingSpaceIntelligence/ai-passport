@@ -9,12 +9,12 @@ character outside that set.
 
 Scope and rules:
 
-* Fonts: every C file under the font directories (default `assets/fonts` and
-  `main`) that defines an `lv_font_t` with `lv_font_fmt_txt_cmap_t` tables. The
-  check uses the union of all bundled fonts; it cannot know which font a widget
-  selects at runtime.
-* Strings: string literals in C/C++ sources under the source directories
-  (default `main`), including `#define` bodies. Comments, `#if 0` blocks,
+* Fonts: every selected C file that defines an `lv_font_t` with
+  `lv_font_fmt_txt_cmap_t` tables (default directories: `assets/fonts` and
+  `main`). Coverage is the union of the selected fonts. Pass a single font
+  file to check text rendered with that font.
+* Strings: string literals in selected C/C++ sources (default directory:
+  `main`), including `#define` bodies. Comments, `#if 0` blocks,
   `#include` paths, and literals passed to logging/printing calls
   (`ESP_LOG*`, `printf`, `puts`, ...) are skipped. `snprintf` is checked,
   because it often builds display text.
@@ -321,23 +321,21 @@ def scan_source(text: str) -> list[Literal]:
     return [literal for literal in literals if literal.line not in ignored_lines]
 
 
-def iter_files(root: Path, directories: tuple[str, ...], suffixes: set[str]) -> list[Path]:
+def iter_files(root: Path, paths: tuple[str, ...], suffixes: set[str]) -> list[Path]:
     files: set[Path] = set()
-    for directory in directories:
-        base = root / directory
-        if not base.is_dir():
-            continue
-        for path in base.rglob("*"):
+    for entry in paths:
+        base = root / entry
+        for path in base.rglob("*") if base.is_dir() else (base,):
             if path.is_file() and path.suffix in suffixes:
                 files.add(path)
     return sorted(files)
 
 
-def run(root: Path, font_dirs: tuple[str, ...], source_dirs: tuple[str, ...]) -> int:
+def run(root: Path, font_paths: tuple[str, ...], source_paths: tuple[str, ...]) -> int:
     covered: set[int] = set()
     font_files: set[Path] = set()
     errors: list[str] = []
-    for path in iter_files(root, font_dirs, {".c"}):
+    for path in iter_files(root, font_paths, {".c"}):
         text = path.read_text(encoding="utf-8", errors="replace")
         try:
             points = font_codepoints(text, path.relative_to(root).as_posix())
@@ -358,7 +356,7 @@ def run(root: Path, font_dirs: tuple[str, ...], source_dirs: tuple[str, ...]) ->
 
     missing: dict[int, list[str]] = {}
     checked: set[int] = set()
-    for path in iter_files(root, source_dirs, SOURCE_SUFFIXES):
+    for path in iter_files(root, source_paths, SOURCE_SUFFIXES):
         if path in font_files:
             continue
         relative = path.relative_to(root).as_posix()
@@ -397,10 +395,10 @@ def run(root: Path, font_dirs: tuple[str, ...], source_dirs: tuple[str, ...]) ->
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--root", type=Path, default=ROOT, help="repository root")
-    parser.add_argument("--fonts", action="append", metavar="DIR",
-                        help="font directory, repeatable (default: assets/fonts, main)")
-    parser.add_argument("--sources", action="append", metavar="DIR",
-                        help="source directory, repeatable (default: main)")
+    parser.add_argument("--fonts", action="append", metavar="PATH",
+                        help="font file or directory, repeatable (default: assets/fonts, main)")
+    parser.add_argument("--sources", action="append", metavar="PATH",
+                        help="source file or directory, repeatable (default: main)")
     args = parser.parse_args(argv)
     return run(args.root.resolve(), tuple(args.fonts or DEFAULT_FONT_DIRS),
                tuple(args.sources or DEFAULT_SOURCE_DIRS))
