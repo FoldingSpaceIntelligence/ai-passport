@@ -13,6 +13,7 @@
 #include <stdio.h>
 #include <string.h>
 #include <time.h>
+#include "nil_member.h"
 
 // Avatar clips: tools/nil_make_avatar.py -> main/assets/nil_avatar_clips.bin
 #define NIL_AVATAR_W        192
@@ -35,7 +36,7 @@ static const char *TAG = "nil_ui";
 #define COLOR_MID     0x239E0C
 #define COLOR_DIM     0x135407
 #define COLOR_SELECT  0x092A03
-#define COLOR_RECORD  0xFF3535
+#define COLOR_RECORD  0x39FF14
 
 #define LIST_ROWS   4
 #define ROW_H       52
@@ -44,7 +45,7 @@ static const char *TAG = "nil_ui";
 #define TOAST_MS    2500
 #define TEXT_W      208
 #define ACTION_Y    132
-#define ACTION_STEP 28
+#define ACTION_STEP 26
 #define TODO_ROW_H  55
 
 static const char *const ACTION_LABELS[NIL_ACTION_COUNT] = {
@@ -180,12 +181,12 @@ static void build_card(void) {
 
     for (int offset_y = 0; offset_y <= 1; offset_y++) {
         for (int offset_x = -1; offset_x <= 1; offset_x++) {
-            lv_obj_t *name = text(s_card, &nil_font_36, COLOR_NEON, "Nil");
+            lv_obj_t *name = text(s_card, &nil_font_36, COLOR_NEON, NIL_MEMBER_NAME);
             lv_obj_align(name, LV_ALIGN_TOP_MID, offset_x, 204 + offset_y);
         }
     }
 
-    lv_obj_t *role = text(s_card, &nil_font_14, COLOR_NEON, "空间折叠AI Agent负责人");
+    lv_obj_t *role = text(s_card, &nil_font_14, COLOR_NEON, NIL_MEMBER_TITLE);
     lv_obj_align(role, LV_ALIGN_TOP_MID, 0, 251);
 
     s_toast = text(s_card, &nil_font_12, COLOR_NEON, "");
@@ -225,6 +226,9 @@ static void build_list(void) {
     lv_obj_set_style_text_align(s_list_empty, LV_TEXT_ALIGN_CENTER, 0);
     lv_obj_set_style_text_line_space(s_list_empty, 6, 0);
     lv_obj_align(s_list_empty, LV_ALIGN_TOP_MID, 0, 120);
+    lv_obj_t *hint = text(s_list, &nil_font_12, COLOR_MID, "上下选择 短按确定打开 长按确定待办\n长按下键配网");
+    lv_obj_set_style_text_align(hint, LV_TEXT_ALIGN_CENTER, 0);
+    lv_obj_align(hint, LV_ALIGN_BOTTOM_MID, 0, -4);
 }
 
 // Create the rows only while on the todo page to free RAM for recording and Wi-Fi.
@@ -258,14 +262,14 @@ static void build_todos(void) {
     s_todo_empty = text(s_todo, &nil_font_16, COLOR_MID, "");
     lv_obj_set_style_text_align(s_todo_empty, LV_TEXT_ALIGN_CENTER, 0);
     lv_obj_align(s_todo_empty, LV_ALIGN_TOP_MID, 0, 120);
-    lv_obj_t *hint = text(s_todo, &nil_font_16, COLOR_MID, "确定勾选  长按切换");
-    lv_obj_align(hint, LV_ALIGN_TOP_MID, 0, 277);
+    lv_obj_t *hint = text(s_todo, &nil_font_12, COLOR_MID, "短按确定键勾选 长按切换页面");
+    lv_obj_align(hint, LV_ALIGN_BOTTOM_MID, 0, -8);
 }
 
 // ---------------------------------------------------------------- detail
 static void build_detail(void) {
     s_detail = page();
-    header(s_detail, "录音", "长按确定返回", NULL);
+    header(s_detail, "录音", NULL, NULL);
     s_clip_title = text(s_detail, &nil_font_24, COLOR_NEON, "");
     lv_obj_set_pos(s_clip_title, 16, 54);
     lv_obj_set_width(s_clip_title, TEXT_W);
@@ -286,6 +290,8 @@ static void build_detail(void) {
         lv_obj_align(s_action_labels[i], LV_ALIGN_LEFT_MID, 10, 0);
         s_actions[i] = a;
     }
+    lv_obj_t *hint = text(s_detail, &nil_font_12, COLOR_MID, "上下选择 短按确定执行 长按确定返回");
+    lv_obj_align(hint, LV_ALIGN_BOTTOM_MID, 0, -8);
 }
 
 // ---------------------------------------------------------------- reader
@@ -298,12 +304,14 @@ static void build_reader(void) {
     lv_obj_set_width(s_reader_text, 224);
     lv_label_set_long_mode(s_reader_text, LV_LABEL_LONG_CLIP);
     lv_obj_set_style_text_line_space(s_reader_text, 4, 0);
+    lv_obj_t *hint = text(s_reader, &nil_font_12, COLOR_MID, "上下翻页 短按确定下一页 长按确定返回");
+    lv_obj_align(hint, LV_ALIGN_BOTTOM_MID, 0, -8);
 }
 
 // ---------------------------------------------------------------- Wi-Fi setup
 static void build_net(void) {
     s_net = page();
-    header(s_net, "联网", "长按确定返回", NULL);
+    header(s_net, "联网", NULL, NULL);
     s_net_state = text(s_net, &nil_font_16, COLOR_NEON, "");
     lv_obj_set_pos(s_net_state, 16, 58);
     s_net_ssid = text(s_net, &nil_font_16, COLOR_MID, "");
@@ -320,8 +328,8 @@ static void build_net(void) {
                            "3. 填写 2.4G Wi-Fi 名称和密码");
     lv_obj_set_style_text_line_space(steps, 6, 0);
     lv_obj_set_pos(steps, 16, 146);
-    lv_obj_t *hint = text(s_net, &nil_font_12, COLOR_MID, "长按下键：清除已保存的 Wi-Fi");
-    lv_obj_set_pos(hint, 16, 250);
+    lv_obj_t *hint = text(s_net, &nil_font_12, COLOR_MID, "长按下键清除Wi-Fi 长按确定返回");
+    lv_obj_align(hint, LV_ALIGN_BOTTOM_MID, 0, -8);
 }
 
 // 14x12 pixel Wi-Fi mark. Bright arcs mean online; dim arcs plus a slash mean offline.

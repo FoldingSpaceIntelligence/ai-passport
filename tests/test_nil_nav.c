@@ -16,7 +16,10 @@ static void test_card(void) {
     assert(nil_nav_key(&n, NIL_KEY_UP_LONG) == NIL_EFFECT_BRIGHTNESS);
     assert(n.page == NIL_PAGE_CARD);
 
-    // Wi-Fi setup: long DOWN opens it, long DOWN inside forgets, long OK returns.
+    // Wi-Fi setup is no longer opened from the card.
+    assert(nil_nav_key(&n, NIL_KEY_DOWN_LONG) == NIL_EFFECT_NONE && n.page == NIL_PAGE_CARD);
+    assert(nil_nav_key(&n, NIL_KEY_OK_LONG) == NIL_EFFECT_SHOW_LIST && n.page == NIL_PAGE_LIST);
+    // Wi-Fi setup: long DOWN on the recording list opens it, long DOWN inside forgets, long OK returns.
     assert(nil_nav_key(&n, NIL_KEY_DOWN_LONG) == NIL_EFFECT_OPEN_NET && n.page == NIL_PAGE_NET);
     assert(nil_nav_key(&n, NIL_KEY_UP) == NIL_EFFECT_NONE);
     assert(nil_nav_key(&n, NIL_KEY_OK) == NIL_EFFECT_NONE);
@@ -133,7 +136,8 @@ static void test_todos(void) {
     nil_nav_key(&n, NIL_KEY_OK_LONG);
     nil_nav_set_count(&n, 3);
     nil_nav_key(&n, NIL_KEY_DOWN);
-    assert(nil_nav_key(&n, NIL_KEY_DOWN_LONG) == NIL_EFFECT_NONE && n.page == NIL_PAGE_LIST);
+    assert(nil_nav_key(&n, NIL_KEY_DOWN_LONG) == NIL_EFFECT_OPEN_NET && n.page == NIL_PAGE_NET);
+    n.page = NIL_PAGE_LIST;
     assert(nil_nav_key(&n, NIL_KEY_OK_LONG) == NIL_EFFECT_OPEN_TODO);
     assert(n.page == NIL_PAGE_TODO && n.index == 1 && n.todo_index == 0);
     assert(nil_nav_key(&n, NIL_KEY_OK) == NIL_EFFECT_NONE);

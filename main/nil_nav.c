@@ -18,9 +18,7 @@ static nil_effect_t card_key(nil_nav_t *n, nil_key_t key) {
     case NIL_KEY_UP_LONG:
         return NIL_EFFECT_BRIGHTNESS;
     case NIL_KEY_DOWN_LONG:
-        if (n->recording) return NIL_EFFECT_NONE;
-        n->page = NIL_PAGE_NET;
-        return NIL_EFFECT_OPEN_NET;
+        return NIL_EFFECT_NONE;
     }
     return NIL_EFFECT_NONE;
 }
@@ -45,8 +43,11 @@ static nil_effect_t list_key(nil_nav_t *n, nil_key_t key) {
         n->todo_index = 0;
         return NIL_EFFECT_OPEN_TODO;
     case NIL_KEY_UP_LONG:
-    case NIL_KEY_DOWN_LONG:
         break;
+    case NIL_KEY_DOWN_LONG:
+        if (n->recording) return NIL_EFFECT_NONE;
+        n->page = NIL_PAGE_NET;
+        return NIL_EFFECT_OPEN_NET;
     }
     return NIL_EFFECT_NONE;
 }

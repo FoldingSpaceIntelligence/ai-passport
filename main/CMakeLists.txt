@@ -15,6 +15,7 @@ idf_component_register(
          "nil_text.c"
          "nil_todo.c"
          "nil_ui.c"
+         "nil_member_catalog.c"
          "fonts/nil_font_12.c"
          "fonts/nil_font_14.c"
          "fonts/nil_font_16.c"

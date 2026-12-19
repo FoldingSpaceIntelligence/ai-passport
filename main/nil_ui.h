@@ -14,7 +14,7 @@
 
 // Reader text area: 13 Chinese characters by 12 lines of the 16 px font.
 #define NIL_UI_READER_WIDTH 208
-#define NIL_UI_READER_LINES 12
+#define NIL_UI_READER_LINES 11
 
 typedef enum {
     NIL_TOAST_STORAGE_UNAVAILABLE = 0,

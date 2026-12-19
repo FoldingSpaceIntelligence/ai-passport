@@ -13,11 +13,12 @@
 // In setup mode the input task owns provisioning; status reads are safe anywhere.
 #pragma once
 
+#include "nil_member.h"
+
 #include "esp_err.h"
 #include <stdbool.h>
 
-#define NIL_NET_DEVICE_NAME "BLUFI_NilPassport"
-
+/* NIL_NET_DEVICE_NAME comes from nil_member.h */
 typedef enum {
     NIL_NET_EVENT_STATUS = 0,   // something in nil_net_status_t changed
     NIL_NET_EVENT_TIME,         // the clock was set (or corrected) from the network

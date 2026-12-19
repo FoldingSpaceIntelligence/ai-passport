@@ -10,3 +10,5 @@
 
 #define NIL_API_BASE_URL "https://nillin.space/nil-passport/api/v1"
 #define NIL_DEVICE_TOKEN ""
+
+/* Device token name on the server must be NIL_MEMBER_ID plus "-passport-01", e.g. john-passport-01. */
