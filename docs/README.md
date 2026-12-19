@@ -50,7 +50,7 @@ agent and Context Hub work on top, including the
 ## DSH AI Passport plugin
 
 This repository also packages the **`@foldingspaceintelligence/dsh-ai-passport`**
-plugin for [DeepSeek Harness](https://github.com/deepseek-ai). Version 0.2.1
+plugin for [DeepSeek Harness](https://github.com/deepseek-ai). Version 0.2.2
 adds **direct encrypted Bluetooth provisioning inside the DSH panel** on macOS:
 the Host talks to the badge's BLUFI GATT service through a bundled CoreBluetooth
 helper. No browser tab or official WeChat mini program is needed for this path.

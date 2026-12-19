@@ -1,6 +1,6 @@
 {
   "name": "@foldingspaceintelligence/dsh-ai-passport",
-  "version": "0.2.1",
+  "version": "0.2.2",
   "type": "module",
   "license": "MIT",
   "description": "DeepSeek Harness companion for AI Passport badges: direct in-DSH CoreBluetooth encrypted BluFi Wi-Fi provisioning (macOS), browser fallback, USB discovery, Context Hub enrollment and notification acknowledgements.",

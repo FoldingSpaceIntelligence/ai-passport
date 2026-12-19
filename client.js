@@ -4,12 +4,12 @@ window.__ModuleLoader__.load({
     const React = require('react')
     const h = React.createElement
     const NS = 'ai-passport'
-    const clientVersion = '0.2.1'
+    const clientVersion = '0.2.2'
 
     const zh = {
       'panel': 'AI Passport',
       'title': 'AI Passport',
-      'subtitle': '在电脑上辅助配置 AI 电子工牌：官方蓝牙配网指引、Context Hub 飞书绑定和通知回执。',
+      'subtitle': '在 DSH 内直接配置 AI Passport：CoreBluetooth 加密蓝牙配网、Context Hub 飞书绑定和通知回执。',
       'loading': '正在读取本机工牌配置…',
       'refresh': '刷新状态',
       'refreshing': '正在刷新…',
@@ -139,7 +139,7 @@ window.__ModuleLoader__.load({
     const en = {
       'panel': 'AI Passport',
       'title': 'AI Passport',
-      'subtitle': 'Set up your AI Passport badge from the computer: official Bluetooth pairing guidance, Context Hub Feishu binding and notification acknowledgements.',
+      'subtitle': 'Configure AI Passport directly inside DSH: encrypted CoreBluetooth provisioning, Context Hub Feishu binding and notification acknowledgements.',
       'loading': 'Reading the local badge configuration…',
       'refresh': 'Refresh status',
       'refreshing': 'Refreshing…',

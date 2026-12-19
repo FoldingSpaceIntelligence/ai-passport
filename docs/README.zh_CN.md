@@ -46,7 +46,7 @@
 ## DSH AI Passport 插件
 
 本仓库同时提供 **`@foldingspaceintelligence/dsh-ai-passport`**，这是
-[DeepSeek Harness](https://github.com/deepseek-ai) 的 AI Passport 插件。0.2.1 版本
+[DeepSeek Harness](https://github.com/deepseek-ai) 的 AI Passport 插件。0.2.2 版本
 新增 **DSH 面板内直接加密蓝牙配网**（macOS）：Host 通过随插件构建的 CoreBluetooth
 helper 连接工牌的 BLUFI GATT，不需要打开网页或官方微信小程序。SSID 与密码留在
 本机 DSH Host，使用 DH‑1024 + AES‑128‑CFB + CRC16 加密发送给工牌。仅监听本机的
