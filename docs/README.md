@@ -50,11 +50,13 @@ agent and Context Hub work on top, including the
 ## DSH AI Passport plugin
 
 This repository also packages the **`@foldingspaceintelligence/dsh-ai-passport`**
-plugin for [DeepSeek Harness](https://github.com/deepseek-ai). Version 0.2.0
-adds a **self-hosted Bluetooth provisioning page** that talks directly to the
-badge's BLUFI GATT service through Web Bluetooth in desktop Chrome or Edge. The
-page does not depend on the official WeChat mini program. The SSID and password
-stay in the local DSH Host and are sent using DH-1024 + AES-128-CFB + CRC16.
+plugin for [DeepSeek Harness](https://github.com/deepseek-ai). Version 0.2.1
+adds **direct encrypted Bluetooth provisioning inside the DSH panel** on macOS:
+the Host talks to the badge's BLUFI GATT service through a bundled CoreBluetooth
+helper. No browser tab or official WeChat mini program is needed for this path.
+The SSID and password stay in the local DSH Host and are sent using DH-1024 +
+AES-128-CFB + CRC16. A token-scoped localhost Web Bluetooth page remains as a
+fallback for other systems (or when a browser is preferred).
 
 It also discovers a USB-attached badge, generates or accepts a one-time Context
 Hub enrollment code, binds the badge to the owner's Feishu identity, and

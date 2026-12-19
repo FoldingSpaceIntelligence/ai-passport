@@ -8,6 +8,7 @@
  */
 import { createAiPassport, errorMessage } from './passport.js'
 import { createProvisioner } from './provisioner.js'
+import { createNativeBle } from './native-ble.js'
 import { randomUUID } from 'node:crypto'
 import manifest from './package.json' with { type: 'json' }
 import {
@@ -43,10 +44,12 @@ async function readJsonBody(request, limit = 32 * 1024) {
 export function apply(ctx, config = {}) {
   const companion = createAiPassport({ config })
   const provisioner = createProvisioner()
+  const nativeBle = createNativeBle({ config })
   const updateOptions = resolveUpdateOptions(config)
   let updateInFlight = false
   const isOwner = peer => peer?.principal?.kind === 'owner'
   ctx.effect(() => () => { void provisioner.stop() }, 'ai-passport: stop local BLE provisioner')
+  ctx.effect(() => () => { void nativeBle.stop() }, 'ai-passport: stop native BLE helper')
 
   ctx.effect(() => ctx.webServer.register({
     kind: 'exact', auth: 'required', path: '/ai-passport/status',
@@ -57,6 +60,7 @@ export function apply(ctx, config = {}) {
         ok: true, pluginVersion: manifest.version,
         update: readUpdateStatus(updateOptions.statusFile),
         ble: provisioner.status(),
+        nativeBle: nativeBle.status(),
         ...companion.status(),
       })
     },
@@ -138,6 +142,8 @@ export function apply(ctx, config = {}) {
         if (action === 'ack-notification') return sendJson(response, 200, { ok: true, ...await companion.ackNotification(body.id) })
         if (action === 'start-ble-provisioner') return sendJson(response, 200, { ok: true, ...await provisioner.start() })
         if (action === 'ble-provisioner-status') return sendJson(response, 200, { ok: true, ble: provisioner.status() })
+        if (action === 'native-ble-scan') return sendJson(response, 200, { ok: true, ...await nativeBle.scan(body) })
+        if (action === 'native-ble-provision') return sendJson(response, 200, { ok: true, ...await nativeBle.provision(body) })
         throw new Error('不支持的 AI Passport 操作')
       } catch (error) {
         return sendJson(response, 400, { ok: false, error: errorMessage(error) })

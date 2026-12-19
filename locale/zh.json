@@ -1,6 +1,6 @@
 {
   "meta": {
     "title": "AI Passport",
-    "description": "在 DSH 中配置 AI Passport：自带蓝牙配网页面（Web Bluetooth + 加密 BluFi）、识别 USB、生成或使用一次性入网码，通过飞书绑定 Context Hub，并查看工牌通知与已读回执。"
+    "description": "在 DSH 中配置 AI Passport：macOS 面板内直接用 CoreBluetooth 完成加密 BluFi 配网，另带 Web Bluetooth 备用页面、USB 识别、Context Hub 入网/飞书绑定与工牌通知回执。"
   }
 }

@@ -1,9 +1,9 @@
 {
   "name": "@foldingspaceintelligence/dsh-ai-passport",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "type": "module",
   "license": "MIT",
-  "description": "DeepSeek Harness companion for AI Passport badges: self-hosted encrypted BluFi Wi-Fi provisioning, USB discovery, Context Hub enrollment and notification acknowledgements.",
+  "description": "DeepSeek Harness companion for AI Passport badges: direct in-DSH CoreBluetooth encrypted BluFi Wi-Fi provisioning (macOS), browser fallback, USB discovery, Context Hub enrollment and notification acknowledgements.",
   "keywords": [
     "deepseek-harness",
     "dsh",
@@ -35,6 +35,8 @@
     "provisioner.js",
     "ble-provisioner.html",
     "ble-provisioner.js",
+    "native-ble.js",
+    "native",
     "updater.js",
     "client.js",
     "cordis.patch.yml",

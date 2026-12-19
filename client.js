@@ -4,7 +4,7 @@ window.__ModuleLoader__.load({
     const React = require('react')
     const h = React.createElement
     const NS = 'ai-passport'
-    const clientVersion = '0.2.0'
+    const clientVersion = '0.2.1'
 
     const zh = {
       'panel': 'AI Passport',
@@ -20,15 +20,32 @@ window.__ModuleLoader__.load({
       'device.idHint': '建议设备 ID：{id}',
       'device.usbOnly': '本版是 DSH 主机侧配套，不会向固件写入数据。实体工牌要通过 USB 直接接收 Wi‑Fi 和令牌，还需要在同事的 Nil Passport 固件源码上增加控制协议。',
       'wifi.title': '2 · 自研蓝牙配网',
-      'wifi.intro': '本插件自带配网工具，直接通过 Web Bluetooth 连接 AI Passport 的 BLUFI GATT 服务，不再依赖官方微信小程序。SSID/密码只在本机 DSH Host 中加密并发送给工牌。',
+      'wifi.intro': '直接在 DSH 面板里完成配网：Host 通过本机 CoreBluetooth（macOS）连接 AI Passport 的 BLUFI GATT，不需要打开网页或官方小程序。SSID/密码只在本机内加密并发送给工牌。',
       'wifi.step1': '工牌保持开机；当前固件长按下键进入 BLUFI Setup 蓝牙广播。',
-      'wifi.step2': '点击「启动自研配网工具」，再用桌面版 Chrome / Edge 打开下面的本机链接并选择附近的 AI Passport。',
-      'wifi.step3': '在自研页面填写 2.4 GHz Wi‑Fi。连接结果会显示在配网页；回到这里点右上角刷新可看最近结果。',
+      'wifi.step2': '点击「扫描 AI Passport」，从列表里选择已进入 BLUFI Setup 的工牌。',
+      'wifi.step3': '填写 2.4 GHz Wi‑Fi，点击「连接并写入 Wi‑Fi」；连接结果会直接显示在下面。',
+      'wifi.scan': '扫描 AI Passport',
+      'wifi.scanning': '正在扫描附近工牌…',
+      'wifi.device': '选择 AI Passport',
+      'wifi.deviceOption': '{name} · {rssi} dBm · {id}',
+      'wifi.ssid': 'Wi‑Fi 名称（SSID）',
+      'wifi.ssidPh': '仅支持 2.4 GHz Wi‑Fi',
+      'wifi.password': 'Wi‑Fi 密码',
+      'wifi.passwordPh': '开放网络可留空',
+      'wifi.connect': '连接并写入 Wi‑Fi',
+      'wifi.connecting': '正在与工牌安全协商并连接 Wi‑Fi…（最多约 45 秒）',
+      'wifi.noDevices': '尚未发现 AI Passport。请确认工牌已开机并长按下键进入 BLUFI Setup 广播，然后重试。',
+      'wifi.nativeConnected': '最近配网成功：{ssid}',
+      'wifi.nativeFailed': '最近配网未完成：{message}',
+      'wifi.nativeNever': '尚未通过 DSH 内直连完成配网。本工具不会保存 Wi‑Fi 密码。',
+      'wifi.macOnly': 'DSH 内直连当前仅支持 macOS；请展开下面的浏览器备用配网。',
+      'wifi.browserFallback': '浏览器备用配网（macOS 也可用）',
       'wifi.launch': '启动自研配网工具',
       'wifi.launching': '正在启动本机配网页…',
       'wifi.open': '打开自研配网页',
       'wifi.copyLink': '复制配网链接',
       'wifi.active': '本机配网页已启动（仅监听 127.0.0.1）。请用 Chrome / Edge 打开链接；不需要官方小程序。',
+      'wifi.introPage': '浏览器备用页会在仅监听本机的随机地址上启动，需要 Chrome / Edge 的 Web Bluetooth。',
       'wifi.never': '尚未通过自研页面完成配网。本工具不会保存 Wi-Fi 密码。',
       'wifi.resultConnected': '最近配网成功：{ssid}',
       'wifi.resultFailed': '最近配网未完成：{message}',
@@ -36,7 +53,7 @@ window.__ModuleLoader__.load({
       'wifi.guide': '打开官方使用文档',
       'wifi.miniProgram': '复制官方小程序链接',
       'wifi.copied': '已复制',
-      'wifi.note': '自研配网页需要 Chrome / Edge 的 Web Bluetooth；DSH 内置窗口不支持。macOS 第一次可能询问蓝牙权限。官方小程序仍可作为备用。',
+      'wifi.note': '首次使用 DSH 内直连时，macOS 可能询问蓝牙权限，请允许 AI Passport BLE。浏览器备用配网需要 Chrome / Edge 的 Web Bluetooth；官方小程序仅作最后备用。',
       'bind.title': '3 · Context Hub 与飞书绑定',
       'bind.intro': '管理员先生成一次性入网码；这里通过 Context Hub 的电子工牌入网流程，用你的飞书身份绑定这台工牌。',
       'bind.appHint': '飞书应用复用 Context Hub 网关已配置的 OAuth 应用，本插件不需要另建。要新增可登录的人，请在飞书开发者后台把对方加入该应用的可用范围；要更换专用应用，在 DSH 的 Context Hub 插件里管理。',
@@ -133,15 +150,32 @@ window.__ModuleLoader__.load({
       'device.idHint': 'Suggested device ID: {id}',
       'device.usbOnly': 'This release is the DSH host companion; it never writes to firmware. Direct USB Wi‑Fi and token delivery to the physical badge requires a control protocol added to the Nil Passport firmware source.',
       'wifi.title': '2 · Self-hosted Bluetooth provisioning',
-      'wifi.intro': 'This plugin ships its own provisioning tool that connects directly to the AI Passport BLUFI GATT service over Web Bluetooth. It does not depend on the official WeChat mini program. The SSID and password are encrypted in the local DSH Host before reaching the badge.',
+      'wifi.intro': 'Provision directly inside the DSH panel: the Host uses local CoreBluetooth (macOS) to connect to the AI Passport BLUFI GATT service. No browser tab or official mini program is needed. The SSID and password are encrypted locally before reaching the badge.',
       'wifi.step1': 'Keep the badge on. On the current firmware, long-press Down to enter BLUFI Setup advertising.',
-      'wifi.step2': 'Click “Start self-hosted provisioning”, then open the local link in desktop Chrome or Edge and choose your nearby AI Passport.',
-      'wifi.step3': 'Enter the 2.4 GHz Wi‑Fi in the provisioning page. Its result appears there; refresh this panel to show the latest result.',
+      'wifi.step2': 'Click “Scan for AI Passport” and choose a badge that is advertising BLUFI Setup.',
+      'wifi.step3': 'Enter the 2.4 GHz Wi‑Fi and click “Connect and write Wi‑Fi”. The result appears directly below.',
+      'wifi.scan': 'Scan for AI Passport',
+      'wifi.scanning': 'Scanning for nearby badges…',
+      'wifi.device': 'Choose AI Passport',
+      'wifi.deviceOption': '{name} · {rssi} dBm · {id}',
+      'wifi.ssid': 'Wi‑Fi name (SSID)',
+      'wifi.ssidPh': '2.4 GHz Wi‑Fi only',
+      'wifi.password': 'Wi‑Fi password',
+      'wifi.passwordPh': 'Leave empty for an open network',
+      'wifi.connect': 'Connect and write Wi‑Fi',
+      'wifi.connecting': 'Negotiating security and joining Wi‑Fi… (up to about 45 seconds)',
+      'wifi.noDevices': 'No AI Passport found. Keep the badge powered on, long-press Down to enter BLUFI Setup advertising, then try again.',
+      'wifi.nativeConnected': 'Last provisioning succeeded: {ssid}',
+      'wifi.nativeFailed': 'Last provisioning did not complete: {message}',
+      'wifi.nativeNever': 'No direct DSH provisioning result yet. This tool never stores your Wi‑Fi password.',
+      'wifi.macOnly': 'Direct provisioning in DSH currently supports macOS only. Use the browser fallback below.',
+      'wifi.browserFallback': 'Browser fallback (also available on macOS)',
       'wifi.launch': 'Start self-hosted provisioning',
       'wifi.launching': 'Starting the local provisioning page…',
       'wifi.open': 'Open self-hosted provisioning page',
       'wifi.copyLink': 'Copy provisioning link',
       'wifi.active': 'The local provisioning page is running on 127.0.0.1 only. Open it in Chrome or Edge; no official mini program is needed.',
+      'wifi.introPage': 'The browser fallback starts a token-scoped localhost page and needs Web Bluetooth in Chrome or Edge.',
       'wifi.never': 'No self-hosted provisioning result yet. This tool never stores your Wi-Fi password.',
       'wifi.resultConnected': 'Last provisioning succeeded: {ssid}',
       'wifi.resultFailed': 'Last provisioning did not complete: {message}',
@@ -149,7 +183,7 @@ window.__ModuleLoader__.load({
       'wifi.guide': 'Open the official guide',
       'wifi.miniProgram': 'Copy official mini program link',
       'wifi.copied': 'Copied',
-      'wifi.note': 'The self-hosted page needs Web Bluetooth in Chrome or Edge; the embedded DSH window does not provide it. macOS may ask for Bluetooth permission on first use. The official mini program remains a fallback.',
+      'wifi.note': 'On first use, macOS may ask for Bluetooth permission; allow AI Passport BLE. The browser fallback needs Web Bluetooth in Chrome or Edge. The official mini program is only a last-resort fallback.',
       'bind.title': '3 · Context Hub and Feishu binding',
       'bind.intro': 'A company admin creates a one-time enrollment code. This panel then uses the Context Hub passport enrollment flow to bind the badge to your Feishu identity.',
       'bind.appHint': 'Feishu sign-in reuses the OAuth app already configured by the Context Hub gateway, so this plugin does not need another Feishu app. To let more people sign in, add them to the app availability in the Feishu developer console. Manage the dedicated app from the DSH Context Hub plugin.',
@@ -508,6 +542,11 @@ window.__ModuleLoader__.load({
       const [copied, setCopied] = React.useState('')
       const [confirmClear, setConfirmClear] = React.useState(false)
       const [provisionerUrl, setProvisionerUrl] = React.useState('')
+      const [bleDevices, setBleDevices] = React.useState([])
+      const [selectedBleId, setSelectedBleId] = React.useState('')
+      const [wifiSsid, setWifiSsid] = React.useState('')
+      const [wifiPassword, setWifiPassword] = React.useState('')
+      const [bleOutcome, setBleOutcome] = React.useState(null)
 
       async function send(payload) {
         const response = await fetch('ai-passport/action', {
@@ -578,6 +617,29 @@ window.__ModuleLoader__.load({
           setProvisionerUrl(payload.url)
           setInfo({ ...info, ble: { ...(info?.ble || {}), active: true, result: null } })
           setNotice(t('wifi.active'))
+        } catch (e) { setError(String(e?.message || e)) } finally { setBusy('') }
+      }
+
+      async function scanNativeBle() {
+        if (busy) return
+        setBusy('native-ble-scan'); setError(''); setNotice(''); setBleOutcome(null)
+        try {
+          const payload = await send({ action: 'native-ble-scan', durationMs: 6000 })
+          const devices = payload.devices || []
+          setBleDevices(devices)
+          setSelectedBleId(previous => devices.some(device => device.deviceId === previous) ? previous : (devices[0]?.deviceId || ''))
+          if (!devices.length) setNotice(t('wifi.noDevices'))
+        } catch (e) { setError(String(e?.message || e)) } finally { setBusy('') }
+      }
+
+      async function configureNativeBle(event) {
+        event?.preventDefault?.()
+        if (busy || !selectedBleId || !wifiSsid.trim()) return
+        setBusy('native-ble-provision'); setError(''); setNotice(''); setBleOutcome(null)
+        try {
+          const payload = await send({ action: 'native-ble-provision', deviceId: selectedBleId, ssid: wifiSsid.trim(), password: wifiPassword })
+          setBleOutcome({ state: payload.state, ssid: payload.wifi?.ssid || wifiSsid.trim(), reason: payload.error || '' })
+          if (payload.state === 'connected') { setNotice(t('wifi.nativeConnected').replace('{ssid}', payload.wifi?.ssid || wifiSsid.trim())); setWifiPassword('') }
         } catch (e) { setError(String(e?.message || e)) } finally { setBusy('') }
       }
 
@@ -699,23 +761,44 @@ window.__ModuleLoader__.load({
           ? t('wifi.resultConnected').replace('{ssid}', bleResult.ssid || '—')
           : t('wifi.resultFailed').replace('{message}', bleResult.reason || bleResult.state))
         : t('wifi.never')
+      const nativeSupported = info?.nativeBle?.supported !== false
+      const nativeResult = bleOutcome || info?.nativeBle?.result || null
+      const nativeMessage = nativeResult
+        ? (nativeResult.state === 'connected'
+          ? t('wifi.nativeConnected').replace('{ssid}', nativeResult.ssid || '—')
+          : t('wifi.nativeFailed').replace('{message}', nativeResult.reason || nativeResult.state))
+        : t('wifi.nativeNever')
       const wifiCard = h('section', { className: 'ch-card' },
         h('h2', { style: { margin: '0 0 5px', fontSize: '18px' } }, t('wifi.title')),
         h('p', { className: 'ch-sub', style: { margin: '0 0 9px' } }, t('wifi.intro')),
         h('ol', { className: 'ch-steps' },
           h('li', null, t('wifi.step1')), h('li', null, t('wifi.step2')), h('li', null, t('wifi.step3'))),
-        h('div', { className: 'ch-actions' },
-          h('button', { type: 'button', className: 'ch-btn primary', disabled: !!busy, onClick: startProvisioner }, busy === 'ble-provisioner' ? t('wifi.launching') : t('wifi.launch')),
-          provisionerUrl && h('a', { className: 'ch-btn', href: provisionerUrl, target: '_blank', rel: 'noopener noreferrer' }, t('wifi.open')),
-          provisionerUrl && h('button', { type: 'button', className: 'ch-btn ghost', onClick: () => copyText(provisionerUrl, 'ble-link') }, copied === 'ble-link' ? t('wifi.copied') : t('wifi.copyLink'))),
-        provisionerUrl && h('div', { className: 'ch-sub', style: { marginTop: '8px', overflowWrap: 'anywhere' } }, h('code', { className: 'ch-code-inline' }, provisionerUrl)),
-        h('div', { className: bleResult?.state === 'connected' ? 'ch-notice' : 'ch-sub', role: 'status', style: { marginTop: '11px', marginBottom: 0 } }, resultMessage),
+        !nativeSupported && h('div', { className: 'ch-warn', role: 'note' }, t('wifi.macOnly')),
+        nativeSupported && h('div', { className: 'ch-actions' },
+          h('button', { type: 'button', className: 'ch-btn primary', disabled: !!busy, onClick: scanNativeBle }, busy === 'native-ble-scan' ? t('wifi.scanning') : t('wifi.scan'))),
+        nativeSupported && bleDevices.length > 0 && h('form', { className: 'ch-form', onSubmit: configureNativeBle, style: { marginTop: '12px' } },
+          h('label', null, t('wifi.device'), h('select', { className: 'ch-input', value: selectedBleId, onChange: e => setSelectedBleId(e.target.value), disabled: !!busy },
+            bleDevices.map(device => h('option', { key: device.deviceId, value: device.deviceId },
+              t('wifi.deviceOption').replace('{name}', device.name).replace('{rssi}', String(device.rssi)).replace('{id}', device.deviceId.slice(0, 8)))))),
+          h('label', null, t('wifi.ssid'), h('input', { className: 'ch-input', required: true, maxLength: 32, autoComplete: 'off', value: wifiSsid, placeholder: t('wifi.ssidPh'), onChange: e => setWifiSsid(e.target.value), disabled: !!busy })),
+          h('label', null, t('wifi.password'), h('input', { className: 'ch-input', type: 'password', maxLength: 64, autoComplete: 'new-password', value: wifiPassword, placeholder: t('wifi.passwordPh'), onChange: e => setWifiPassword(e.target.value), disabled: !!busy })),
+          h('div', { className: 'ch-actions' }, h('button', { type: 'submit', className: 'ch-btn primary', disabled: !!busy || !selectedBleId || !wifiSsid.trim() }, busy === 'native-ble-provision' ? t('wifi.connecting') : t('wifi.connect')))),
+        h('div', { className: nativeResult?.state === 'connected' ? 'ch-notice' : (nativeResult ? 'ch-warn' : 'ch-sub'), role: 'status', style: { marginTop: '11px', marginBottom: 0 } }, nativeMessage),
         h('p', { className: 'ch-sub', style: { margin: '9px 0 0' } }, t('wifi.note')),
         h('details', { style: { marginTop: '10px' } },
-          h('summary', { style: { cursor: 'pointer', fontSize: '12px', color: 'var(--dsw-alias-label-secondary)' } }, t('wifi.fallback')),
-          h('div', { className: 'ch-actions', style: { marginTop: '8px' } },
-            h('a', { className: 'ch-btn', href: info?.guideUrl, target: '_blank', rel: 'noopener noreferrer' }, t('wifi.guide')),
-            h('button', { type: 'button', className: 'ch-btn ghost', onClick: () => copyText(info?.miniProgramUrl || '', 'mini') }, copied === 'mini' ? t('wifi.copied') : t('wifi.miniProgram')))))
+          h('summary', { style: { cursor: 'pointer', fontSize: '12px', color: 'var(--dsw-alias-label-secondary)' } }, t('wifi.browserFallback')),
+          h('p', { className: 'ch-sub', style: { marginTop: '9px' } }, t('wifi.introPage')),
+          h('div', { className: 'ch-actions' },
+            h('button', { type: 'button', className: 'ch-btn', disabled: !!busy, onClick: startProvisioner }, busy === 'ble-provisioner' ? t('wifi.launching') : t('wifi.launch')),
+            provisionerUrl && h('a', { className: 'ch-btn primary', href: provisionerUrl, target: '_blank', rel: 'noopener noreferrer' }, t('wifi.open')),
+            provisionerUrl && h('button', { type: 'button', className: 'ch-btn ghost', onClick: () => copyText(provisionerUrl, 'ble-link') }, copied === 'ble-link' ? t('wifi.copied') : t('wifi.copyLink'))),
+          provisionerUrl && h('div', { className: 'ch-sub', style: { marginTop: '8px', overflowWrap: 'anywhere' } }, h('code', { className: 'ch-code-inline' }, provisionerUrl)),
+          h('div', { className: bleResult?.state === 'connected' ? 'ch-notice' : 'ch-sub', role: 'status', style: { marginTop: '11px', marginBottom: 0 } }, resultMessage),
+          h('details', { style: { marginTop: '10px' } },
+            h('summary', { style: { cursor: 'pointer', fontSize: '12px', color: 'var(--dsw-alias-label-secondary)' } }, t('wifi.fallback')),
+            h('div', { className: 'ch-actions', style: { marginTop: '8px' } },
+              h('a', { className: 'ch-btn', href: info?.guideUrl, target: '_blank', rel: 'noopener noreferrer' }, t('wifi.guide')),
+              h('button', { type: 'button', className: 'ch-btn ghost', onClick: () => copyText(info?.miniProgramUrl || '', 'mini') }, copied === 'mini' ? t('wifi.copied') : t('wifi.miniProgram'))))))
 
       const enrollForm = h('section', { className: 'ch-card' },
         h('h2', { style: { margin: '0 0 5px', fontSize: '18px' } }, t('bind.title')),

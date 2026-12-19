@@ -46,10 +46,11 @@
 ## DSH AI Passport 插件
 
 本仓库同时提供 **`@foldingspaceintelligence/dsh-ai-passport`**，这是
-[DeepSeek Harness](https://github.com/deepseek-ai) 的 AI Passport 插件。0.2.0 版本
-新增**自研蓝牙配网页面**：在桌面版 Chrome / Edge 中通过 Web Bluetooth 直接连接工牌的
-BLUFI GATT 服务，不依赖官方微信小程序。SSID 与密码留在本机 DSH Host，使用
-DH‑1024 + AES‑128‑CFB + CRC16 加密发送给工牌。
+[DeepSeek Harness](https://github.com/deepseek-ai) 的 AI Passport 插件。0.2.1 版本
+新增 **DSH 面板内直接加密蓝牙配网**（macOS）：Host 通过随插件构建的 CoreBluetooth
+helper 连接工牌的 BLUFI GATT，不需要打开网页或官方微信小程序。SSID 与密码留在
+本机 DSH Host，使用 DH‑1024 + AES‑128‑CFB + CRC16 加密发送给工牌。仅监听本机的
+Web Bluetooth 页面保留为其他系统或偏好浏览器时的备用配网方式。
 
 插件也支持识别 USB 工牌、生成或接受一次性 Context Hub 入网码、用飞书身份绑定，
 并提供电脑端通知收件箱与确认收到回执。飞书 OAuth 应用复用 Context Hub 网关现有

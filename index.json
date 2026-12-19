@@ -26,8 +26,8 @@
         "zh": "AI Passport"
       },
       "description": {
-        "en": "Set up an AI Passport from DSH: use the self-hosted encrypted BluFi provisioning page over Web Bluetooth, discover its USB port, create or use a one-time enrollment code, bind it to Context Hub with Feishu and read badge notifications with acknowledgements.",
-        "zh": "在 DSH 中配置 AI Passport：自带蓝牙配网页（Web Bluetooth + 加密 BluFi），识别 USB 工牌串口，生成或使用一次性入网码，完成 Context Hub 飞书绑定，并拉取工牌通知与已读回执。"
+        "en": "Set up an AI Passport from DSH: provision encrypted BluFi Wi-Fi directly in the macOS panel with CoreBluetooth or use the bundled Web Bluetooth fallback, discover its USB port, bind it to Context Hub with Feishu and acknowledge badge notifications.",
+        "zh": "在 DSH 中配置 AI Passport：macOS 面板内直接用 CoreBluetooth 完成加密 BluFi 配网（另有 Web Bluetooth 备用页），识别 USB、完成 Context Hub 飞书绑定并拉取工牌通知回执。"
       },
       "icon": "https://cdn.jsdelivr.net/gh/FoldingSpaceIntelligence/ai-passport@main/icon.svg",
       "author": "FoldingSpace Intelligence",
@@ -48,7 +48,7 @@
       },
       "versions": [
         {
-          "version": "0.2.0",
+          "version": "0.2.1",
           "publishTimestamp": 1797703426,
           "source": {
             "type": "git",

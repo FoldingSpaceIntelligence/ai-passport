@@ -18,7 +18,7 @@ test('AI Passport release metadata, published index and runtime file list agree'
   assert.match(plugin.versions[0].source.commit, /^[0-9a-f]{40}$/)
   assert.deepEqual(plugin.versions[0].engines, manifest.engines)
   assert.equal(plugin.icon, 'https://cdn.jsdelivr.net/gh/FoldingSpaceIntelligence/ai-passport@main/icon.svg')
-  for (const file of ['index.js', 'passport.js', 'blufi.js', 'provisioner.js', 'ble-provisioner.html', 'ble-provisioner.js', 'updater.js', 'client.js', 'cordis.patch.yml', 'icon.svg', 'LICENSE']) {
+  for (const file of ['index.js', 'passport.js', 'blufi.js', 'provisioner.js', 'native-ble.js', 'native', 'ble-provisioner.html', 'ble-provisioner.js', 'updater.js', 'client.js', 'cordis.patch.yml', 'icon.svg', 'LICENSE']) {
     assert.equal(manifest.files.includes(file), true, `manifest files includes ${file}`)
     assert.equal(fs.existsSync(new URL(`./${file}`, import.meta.url)), true, `${file} exists`)
   }

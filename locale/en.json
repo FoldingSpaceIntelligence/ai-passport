@@ -1,6 +1,6 @@
 {
   "meta": {
     "title": "AI Passport",
-    "description": "Set up an AI Passport from DSH: use the bundled encrypted BluFi provisioning page over Web Bluetooth, discover its USB connection, create or use a one-time enrollment code, bind it to Context Hub with Feishu, and read badge notifications with acknowledgements."
+    "description": "Set up an AI Passport from DSH: provision encrypted BluFi Wi-Fi directly inside the macOS panel with CoreBluetooth, or use the bundled Web Bluetooth fallback; discover USB, create or use a one-time enrollment code, bind with Feishu and acknowledge badge notifications."
   }
 }
