@@ -99,6 +99,38 @@ run_static_checks() {
             tests/test_key_guard.c -o "${test_dir}/test_key_guard"
         "${test_dir}/test_key_guard"
     fi
+    # Nil Passport application logic.
+    if [[ -f main/nil_nav.c ]]; then
+        # The recording subtitle uses the 12 px subset. Larger fonts cannot cover it.
+        python3 tools/check_glyphs.py --fonts main/fonts/nil_font_12.c --sources main/nil_meta.c
+        "${CC:-cc}" -std=c11 -Wall -Wextra -Werror -Imain \
+            tests/test_nil_nav.c main/nil_nav.c -o "${test_dir}/test_nil_nav"
+        "${test_dir}/test_nil_nav"
+        "${CC:-cc}" -std=c11 -Wall -Wextra -Werror -Imain \
+            tests/test_nil_todo.c main/nil_todo.c main/nil_text.c -o "${test_dir}/test_nil_todo"
+        "${test_dir}/test_nil_todo"
+        "${CC:-cc}" -std=c11 -Wall -Wextra -Werror -Imain \
+            tests/test_nil_avatar.c main/nil_avatar.c -o "${test_dir}/test_nil_avatar"
+        "${test_dir}/test_nil_avatar"
+        "${CC:-cc}" -std=c11 -Wall -Wextra -Werror -Imain \
+            tests/test_nil_avatar_clip.c main/nil_avatar_clip.c -o "${test_dir}/test_nil_avatar_clip"
+        "${test_dir}/test_nil_avatar_clip"
+        "${CC:-cc}" -std=c11 -Wall -Wextra -Werror -Imain \
+            tests/test_nil_backlight.c main/nil_backlight.c -o "${test_dir}/test_nil_backlight"
+        "${test_dir}/test_nil_backlight"
+        "${CC:-cc}" -std=c11 -Wall -Wextra -Werror -Imain \
+            tests/test_nil_wav.c -o "${test_dir}/test_nil_wav"
+        "${test_dir}/test_nil_wav"
+        "${CC:-cc}" -std=c11 -Wall -Wextra -Werror -Imain \
+            tests/test_nil_json.c main/nil_json.c -o "${test_dir}/test_nil_json"
+        "${test_dir}/test_nil_json"
+        "${CC:-cc}" -std=c11 -Wall -Wextra -Werror -Imain \
+            tests/test_nil_text.c main/nil_text.c -o "${test_dir}/test_nil_text"
+        "${test_dir}/test_nil_text"
+        "${CC:-cc}" -std=c11 -Wall -Wextra -Werror -Imain \
+            tests/test_nil_meta.c main/nil_meta.c main/nil_text.c -o "${test_dir}/test_nil_meta"
+        "${test_dir}/test_nil_meta"
+    fi
     "${CC:-cc}" -std=c11 -Wall -Wextra -Werror -Icomponents/bsp/src \
         tests/test_bsp_display_rounding.c components/bsp/src/bsp_display_rounding.c \
         -o "${test_dir}/test_bsp_display_rounding"

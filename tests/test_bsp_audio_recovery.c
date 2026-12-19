@@ -297,15 +297,17 @@ int main(void) {
     unsigned starts = codec_starts;
     assert(bsp_audio_sleep() == ESP_OK); // Never opened: no silent open/start.
     assert(codec_starts == starts && !tx_channel.running && !rx_channel.running);
-    assert(bsp_audio_wake() == ESP_OK);
+    assert(bsp_audio_wake_format(8000, 16, 1) == ESP_OK);
+    assert(codec_starts == starts + 1);
+    assert(tx_channel.hz == 8000 && rx_channel.hz == 8000);
     assert_active();
 
     // A failed close during a format change must revoke PCM access, then permit
     // a fresh constructor/open when the transient I2C fault has gone away.
     fault(0x0d, 0xfc, 1);
-    assert(bsp_audio_set_format(8000, 16, 1) != ESP_OK);
+    assert(bsp_audio_set_format(16000, 16, 1) != ESP_OK);
     assert_rollback();
-    assert(bsp_audio_set_format(8000, 16, 1) == ESP_OK);
+    assert(bsp_audio_set_format(16000, 16, 1) == ESP_OK);
     assert_active();
 
     assert(bsp_audio_sleep() == ESP_OK);
