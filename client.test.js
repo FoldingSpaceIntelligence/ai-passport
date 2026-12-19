@@ -26,7 +26,7 @@ test('AI Passport panel registers in the sidebar and renders setup, pending auth
   plugin.apply(ctx)
   assert.equal(slots['sidebar.panellist'].id, 'ai-passport')
   assert.equal(slots['sidebar.panellist'].order, 14)
-  assert.equal(slots['sidebar.panellist'].label(), 'AI 工牌')
+  assert.equal(slots['sidebar.panellist'].label(), 'AI Passport')
   assert.equal(typeof slots['sidebar.panellist'].component, 'function')
   assert.equal(slots.main.key, 'ai-passport')
   const Page = slots.main.component
@@ -55,21 +55,26 @@ test('AI Passport panel registers in the sidebar and renders setup, pending auth
     binding: null, pending: null,
   }
   const setupText = render([
-    info, '', '', '', [], 0, info.defaultEndpoint, 'admin', '', null, '', 'ai-passport-usbmodem1101', '我的 AI 工牌', '', false,
+    info, '', '', '', [], 0, info.defaultEndpoint, 'admin', '', null, '', 'ai-passport-usbmodem1101', '我的 AI Passport', '', false, '',
   ])
-  for (const expected of ['AI Passport', '1 · 发现工牌', '/dev/cu.usbmodem1101', '2 · 官方蓝牙配网', 'AI Passport 小程序', '3 · Context Hub 与飞书绑定', '生成一次性入网码', '打开飞书授权', '本版是 DSH 主机侧配套']) {
+  for (const expected of ['AI Passport', '1 · 发现工牌', '/dev/cu.usbmodem1101', '2 · 自研蓝牙配网', '启动自研配网工具', '尚未通过自研页面完成配网', '3 · Context Hub 与飞书绑定', '生成一次性入网码', '打开飞书授权', '飞书应用复用 Context Hub 网关已配置的 OAuth 应用', '本版是 DSH 主机侧配套']) {
     assert.ok(setupText.includes(expected), expected)
   }
+  const provisionerUrl = 'http://127.0.0.1:23456/ai-passport-ble/one-time-token/'
+  const provisionerText = render([
+    { ...info, ble: { available: true, active: true, result: null } }, '', '', '', [], 0, info.defaultEndpoint, 'admin', '', null, '', 'ai-passport-usbmodem1101', '我的 AI Passport', '', false, provisionerUrl,
+  ])
+  for (const expected of ['打开自研配网页', provisionerUrl, '尚未通过自研页面完成配网']) assert.ok(provisionerText.includes(expected), expected)
 
-  const pending = { verificationUrl: 'https://example.test/feishu/auth', userCode: 'ABCD1234', expiresAt: '2026-12-20T02:00:00.000Z', deviceId: 'ai-passport-usbmodem1101', deviceName: '我的 AI 工牌' }
+  const pending = { verificationUrl: 'https://example.test/feishu/auth', userCode: 'ABCD1234', expiresAt: '2026-12-20T02:00:00.000Z', deviceId: 'ai-passport-usbmodem1101', deviceName: '我的 AI Passport' }
   const pendingText = render([
-    { ...info, pending }, '', '', '', [], 0, info.defaultEndpoint, 'admin', '', null, '', 'ai-passport-usbmodem1101', '我的 AI 工牌', '', false,
+    { ...info, pending }, '', '', '', [], 0, info.defaultEndpoint, 'admin', '', null, '', 'ai-passport-usbmodem1101', '我的 AI Passport', '', false, '',
   ])
   for (const expected of ['等待手机飞书授权', '打开飞书授权页', '验证码：ABCD1234', '正在等待授权完成']) assert.ok(pendingText.includes(expected), expected)
   assert.equal(pendingText.includes('生成一次性入网码'), false)
 
   const binding = {
-    endpoint: info.defaultEndpoint, deviceId: 'ai-passport-usbmodem1101', deviceName: 'John 的 AI 工牌', joinedAt: '2026-12-20T00:10:00.000Z',
+    endpoint: info.defaultEndpoint, deviceId: 'ai-passport-usbmodem1101', deviceName: 'John 的 AI Passport', joinedAt: '2026-12-20T00:10:00.000Z',
     network: { id: 'net_test', name: 'FoldingSpace' }, person: { id: 'hum_test', name: '测试用户' }, device: { id: 'dev_test', status: 'active' },
   }
   const notifications = [{
@@ -77,9 +82,9 @@ test('AI Passport panel registers in the sidebar and renders setup, pending auth
     status: 'queued', createdAt: '2026-12-20T00:00:00.000Z', deliveryStatus: 'queued', acked: false,
   }]
   const boundText = render([
-    { ...info, binding }, '', '', '', notifications, 1, info.defaultEndpoint, 'admin', '', null, '', 'ai-passport-usbmodem1101', 'John 的 AI 工牌', '', false,
+    { ...info, binding, ble: { available: true, active: true, result: { state: 'connected', ssid: 'Office-2.4G', reason: '', finishedAt: '2026-12-20T00:20:00.000Z' } } }, '', '', '', notifications, 1, info.defaultEndpoint, 'admin', '', null, '', 'ai-passport-usbmodem1101', 'John 的 AI Passport', '', false, '',
   ])
-  for (const expected of ['已绑定 Context Hub 电子工牌', '测试用户', 'FoldingSpace', 'John 的 AI 工牌', '电脑端工牌通知', '待审批', 'Approve demo budget', '确认收到', '不会批准或拒绝审批']) {
+  for (const expected of ['已绑定 Context Hub 电子工牌', '测试用户', 'FoldingSpace', 'John 的 AI Passport', '最近配网成功：Office-2.4G', '电脑端工牌通知', '待审批', 'Approve demo budget', '确认收到', '不会批准或拒绝审批']) {
     assert.ok(boundText.includes(expected), expected)
   }
   assert.equal(boundText.includes('生成一次性入网码'), false)

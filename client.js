@@ -4,10 +4,10 @@ window.__ModuleLoader__.load({
     const React = require('react')
     const h = React.createElement
     const NS = 'ai-passport'
-    const clientVersion = '0.1.0'
+    const clientVersion = '0.2.0'
 
     const zh = {
-      'panel': 'AI 工牌',
+      'panel': 'AI Passport',
       'title': 'AI Passport',
       'subtitle': '在电脑上辅助配置 AI 电子工牌：官方蓝牙配网指引、Context Hub 飞书绑定和通知回执。',
       'loading': '正在读取本机工牌配置…',
@@ -19,17 +19,27 @@ window.__ModuleLoader__.load({
       'device.hint': '插好数据线并保持工牌开机；如果没出现，可拔插一次再刷新。',
       'device.idHint': '建议设备 ID：{id}',
       'device.usbOnly': '本版是 DSH 主机侧配套，不会向固件写入数据。实体工牌要通过 USB 直接接收 Wi‑Fi 和令牌，还需要在同事的 Nil Passport 固件源码上增加控制协议。',
-      'wifi.title': '2 · 官方蓝牙配网',
-      'wifi.intro': '当前工牌使用 BLUFI 蓝牙配网。请在手机微信打开官方 AI Passport 小程序，按下面步骤连接 2.4 GHz Wi‑Fi。',
-      'wifi.step1': '工牌保持开机；当前固件长按下键进入蓝牙配网（官方出厂固件按设备菜单提示）。',
-      'wifi.step2': '打开手机蓝牙并让工牌靠近手机，在“附近的设备”中选择你的 AI Passport。',
-      'wifi.step3': '填写 2.4 GHz Wi‑Fi 名称和密码，等待“配网成功”。',
+      'wifi.title': '2 · 自研蓝牙配网',
+      'wifi.intro': '本插件自带配网工具，直接通过 Web Bluetooth 连接 AI Passport 的 BLUFI GATT 服务，不再依赖官方微信小程序。SSID/密码只在本机 DSH Host 中加密并发送给工牌。',
+      'wifi.step1': '工牌保持开机；当前固件长按下键进入 BLUFI Setup 蓝牙广播。',
+      'wifi.step2': '点击「启动自研配网工具」，再用桌面版 Chrome / Edge 打开下面的本机链接并选择附近的 AI Passport。',
+      'wifi.step3': '在自研页面填写 2.4 GHz Wi‑Fi。连接结果会显示在配网页；回到这里点右上角刷新可看最近结果。',
+      'wifi.launch': '启动自研配网工具',
+      'wifi.launching': '正在启动本机配网页…',
+      'wifi.open': '打开自研配网页',
+      'wifi.copyLink': '复制配网链接',
+      'wifi.active': '本机配网页已启动（仅监听 127.0.0.1）。请用 Chrome / Edge 打开链接；不需要官方小程序。',
+      'wifi.never': '尚未通过自研页面完成配网。本工具不会保存 Wi-Fi 密码。',
+      'wifi.resultConnected': '最近配网成功：{ssid}',
+      'wifi.resultFailed': '最近配网未完成：{message}',
+      'wifi.fallback': 'FoloToy 官方微信小程序（备用入口）',
       'wifi.guide': '打开官方使用文档',
       'wifi.miniProgram': '复制官方小程序链接',
       'wifi.copied': '已复制',
-      'wifi.note': '官方文档也提供 AI Passport 微信小程序入口和设备按键说明。',
+      'wifi.note': '自研配网页需要 Chrome / Edge 的 Web Bluetooth；DSH 内置窗口不支持。macOS 第一次可能询问蓝牙权限。官方小程序仍可作为备用。',
       'bind.title': '3 · Context Hub 与飞书绑定',
       'bind.intro': '管理员先生成一次性入网码；这里通过 Context Hub 的电子工牌入网流程，用你的飞书身份绑定这台工牌。',
+      'bind.appHint': '飞书应用复用 Context Hub 网关已配置的 OAuth 应用，本插件不需要另建。要新增可登录的人，请在飞书开发者后台把对方加入该应用的可用范围；要更换专用应用，在 DSH 的 Context Hub 插件里管理。',
       'bind.company': '本机可生成入网码的管理员公司',
       'bind.noCompany': '没有找到本机 Agent Company 管理员入网凭据。请让管理员在其他电脑生成入网码，再粘贴到下面。',
       'bind.role': '职位 / 称谓（可选）',
@@ -43,7 +53,7 @@ window.__ModuleLoader__.load({
       'bind.codePh': '粘贴管理员生成的入网码',
       'bind.deviceId': '设备 ID',
       'bind.deviceName': '工牌名称',
-      'bind.deviceNamePh': '例如：John 的 AI 工牌',
+      'bind.deviceNamePh': '例如：John 的 AI Passport',
       'bind.endpoint': 'Context Hub 网关',
       'bind.start': '打开飞书授权',
       'bind.starting': '正在开始授权…',
@@ -89,7 +99,7 @@ window.__ModuleLoader__.load({
       'update.available': '发现新版本 v{version}',
       'update.latest': '已是最新',
       'update.updateTo': '更新到 v{version}',
-      'update.updatingHint': '正在从 GitHub 安装新版。更新期间「AI 工牌」会从侧栏和插件列表短暂消失（可能 1–3 分钟），请等待，不要到「发现」重复点安装。',
+      'update.updatingHint': '正在从 GitHub 安装新版。更新期间「AI Passport」会从侧栏和插件列表短暂消失（可能 1–3 分钟），请等待，不要到「发现」重复点安装。',
       'update.installed': 'v{version} 已安装，正在刷新…',
       'update.restartRequired': 'v{version} 已安装，重启 DSH 后生效。',
       'update.lastUpdated': '上次更新 v{from} → v{to} 已完成。',
@@ -99,7 +109,7 @@ window.__ModuleLoader__.load({
       'update.failedShort': '操作失败：{message}',
       'update.networkRetry': '连接中断，正在核对新版是否已安装…',
       'update.verifyFailed': '未能确认新版已生效。请完全退出并重新打开 DSH，再到「插件」页确认 @foldingspaceintelligence/dsh-ai-passport 的版本。',
-      'update.timeout': '等待新版生效超时。请完全退出并重新打开 DSH，并在「插件」页确认只剩新版 AI 工牌插件。',
+      'update.timeout': '等待新版生效超时。请完全退出并重新打开 DSH，并在「插件」页确认只剩新版 AI Passport 插件。',
       'update.reason.registry': '当前为 npm 安装，请到 DSH 的插件页检查版本并更新。',
       'update.reason.not-git': '当前不是固定提交的 Git 安装，无法使用站内一键更新；请按文档从插件索引重新安装。',
       'update.reason.not-installed': 'DSH 没有把本插件列为当前 profile 的安装，无法自动更新。',
@@ -122,17 +132,27 @@ window.__ModuleLoader__.load({
       'device.hint': 'Connect a data cable and keep the badge powered on. If it is missing, reconnect it and refresh.',
       'device.idHint': 'Suggested device ID: {id}',
       'device.usbOnly': 'This release is the DSH host companion; it never writes to firmware. Direct USB Wi‑Fi and token delivery to the physical badge requires a control protocol added to the Nil Passport firmware source.',
-      'wifi.title': '2 · Official Bluetooth Wi-Fi setup',
-      'wifi.intro': 'The current badge uses BLUFI Bluetooth provisioning. Open the official AI Passport mini program in WeChat on your phone and connect a 2.4 GHz Wi‑Fi network.',
-      'wifi.step1': 'Keep the badge on. On the current firmware, long-press Down to open Bluetooth provisioning (official firmware follows its on-device menu).',
-      'wifi.step2': 'Turn on phone Bluetooth and bring the badge nearby. Choose your AI Passport under nearby devices.',
-      'wifi.step3': 'Enter the 2.4 GHz Wi‑Fi name and password and wait for “connected”.',
+      'wifi.title': '2 · Self-hosted Bluetooth provisioning',
+      'wifi.intro': 'This plugin ships its own provisioning tool that connects directly to the AI Passport BLUFI GATT service over Web Bluetooth. It does not depend on the official WeChat mini program. The SSID and password are encrypted in the local DSH Host before reaching the badge.',
+      'wifi.step1': 'Keep the badge on. On the current firmware, long-press Down to enter BLUFI Setup advertising.',
+      'wifi.step2': 'Click “Start self-hosted provisioning”, then open the local link in desktop Chrome or Edge and choose your nearby AI Passport.',
+      'wifi.step3': 'Enter the 2.4 GHz Wi‑Fi in the provisioning page. Its result appears there; refresh this panel to show the latest result.',
+      'wifi.launch': 'Start self-hosted provisioning',
+      'wifi.launching': 'Starting the local provisioning page…',
+      'wifi.open': 'Open self-hosted provisioning page',
+      'wifi.copyLink': 'Copy provisioning link',
+      'wifi.active': 'The local provisioning page is running on 127.0.0.1 only. Open it in Chrome or Edge; no official mini program is needed.',
+      'wifi.never': 'No self-hosted provisioning result yet. This tool never stores your Wi-Fi password.',
+      'wifi.resultConnected': 'Last provisioning succeeded: {ssid}',
+      'wifi.resultFailed': 'Last provisioning did not complete: {message}',
+      'wifi.fallback': 'FoloToy official WeChat mini program (fallback)',
       'wifi.guide': 'Open the official guide',
       'wifi.miniProgram': 'Copy official mini program link',
       'wifi.copied': 'Copied',
-      'wifi.note': 'The official guide also links the AI Passport WeChat mini program and describes the hardware buttons.',
+      'wifi.note': 'The self-hosted page needs Web Bluetooth in Chrome or Edge; the embedded DSH window does not provide it. macOS may ask for Bluetooth permission on first use. The official mini program remains a fallback.',
       'bind.title': '3 · Context Hub and Feishu binding',
       'bind.intro': 'A company admin creates a one-time enrollment code. This panel then uses the Context Hub passport enrollment flow to bind the badge to your Feishu identity.',
+      'bind.appHint': 'Feishu sign-in reuses the OAuth app already configured by the Context Hub gateway, so this plugin does not need another Feishu app. To let more people sign in, add them to the app availability in the Feishu developer console. Manage the dedicated app from the DSH Context Hub plugin.',
       'bind.company': 'Admin company on this computer',
       'bind.noCompany': 'No local Agent Company admin credential was found. Ask an admin on another computer for an enrollment code and paste it below.',
       'bind.role': 'Role / title (optional)',
@@ -487,6 +507,7 @@ window.__ModuleLoader__.load({
       const [deviceName, setDeviceName] = React.useState('')
       const [copied, setCopied] = React.useState('')
       const [confirmClear, setConfirmClear] = React.useState(false)
+      const [provisionerUrl, setProvisionerUrl] = React.useState('')
 
       async function send(payload) {
         const response = await fetch('ai-passport/action', {
@@ -525,7 +546,7 @@ window.__ModuleLoader__.load({
             setEndpoint(payload.defaultEndpoint || '')
             setCompanyId(payload.companyAdmins?.[0]?.id || '')
             setDeviceId(payload.ports?.[0]?.deviceIdHint || '')
-            setDeviceName('我的 AI 工牌')
+            setDeviceName('我的 AI Passport')
           }
           if (payload.binding) await loadNotifications(true)
         } catch (e) { setError(String(e?.message || e)) }
@@ -547,6 +568,17 @@ window.__ModuleLoader__.load({
           await navigator.clipboard.writeText(text)
           setCopied(key); setError('')
         } catch { setError('复制失败，请手动选择文本复制。') }
+      }
+
+      async function startProvisioner() {
+        if (busy) return
+        setBusy('ble-provisioner'); setError(''); setNotice('')
+        try {
+          const payload = await send({ action: 'start-ble-provisioner' })
+          setProvisionerUrl(payload.url)
+          setInfo({ ...info, ble: { ...(info?.ble || {}), active: true, result: null } })
+          setNotice(t('wifi.active'))
+        } catch (e) { setError(String(e?.message || e)) } finally { setBusy('') }
       }
 
       async function generateCode(event) {
@@ -661,19 +693,34 @@ window.__ModuleLoader__.load({
         h('div', { className: 'ch-sub', style: { marginTop: '7px' } }, t('device.hint')),
         h('div', { className: 'ch-warn', role: 'note', style: { marginTop: '11px', marginBottom: 0 } }, t('device.usbOnly')))
 
+      const bleResult = info?.ble?.result || null
+      const resultMessage = bleResult
+        ? (bleResult.state === 'connected'
+          ? t('wifi.resultConnected').replace('{ssid}', bleResult.ssid || '—')
+          : t('wifi.resultFailed').replace('{message}', bleResult.reason || bleResult.state))
+        : t('wifi.never')
       const wifiCard = h('section', { className: 'ch-card' },
         h('h2', { style: { margin: '0 0 5px', fontSize: '18px' } }, t('wifi.title')),
         h('p', { className: 'ch-sub', style: { margin: '0 0 9px' } }, t('wifi.intro')),
         h('ol', { className: 'ch-steps' },
           h('li', null, t('wifi.step1')), h('li', null, t('wifi.step2')), h('li', null, t('wifi.step3'))),
         h('div', { className: 'ch-actions' },
-          h('a', { className: 'ch-btn', href: info?.guideUrl, target: '_blank', rel: 'noopener noreferrer' }, t('wifi.guide')),
-          h('button', { type: 'button', className: 'ch-btn ghost', onClick: () => copyText(info?.miniProgramUrl || '', 'mini') }, copied === 'mini' ? t('wifi.copied') : t('wifi.miniProgram'))),
-        h('p', { className: 'ch-sub', style: { margin: '9px 0 0' } }, t('wifi.note')))
+          h('button', { type: 'button', className: 'ch-btn primary', disabled: !!busy, onClick: startProvisioner }, busy === 'ble-provisioner' ? t('wifi.launching') : t('wifi.launch')),
+          provisionerUrl && h('a', { className: 'ch-btn', href: provisionerUrl, target: '_blank', rel: 'noopener noreferrer' }, t('wifi.open')),
+          provisionerUrl && h('button', { type: 'button', className: 'ch-btn ghost', onClick: () => copyText(provisionerUrl, 'ble-link') }, copied === 'ble-link' ? t('wifi.copied') : t('wifi.copyLink'))),
+        provisionerUrl && h('div', { className: 'ch-sub', style: { marginTop: '8px', overflowWrap: 'anywhere' } }, h('code', { className: 'ch-code-inline' }, provisionerUrl)),
+        h('div', { className: bleResult?.state === 'connected' ? 'ch-notice' : 'ch-sub', role: 'status', style: { marginTop: '11px', marginBottom: 0 } }, resultMessage),
+        h('p', { className: 'ch-sub', style: { margin: '9px 0 0' } }, t('wifi.note')),
+        h('details', { style: { marginTop: '10px' } },
+          h('summary', { style: { cursor: 'pointer', fontSize: '12px', color: 'var(--dsw-alias-label-secondary)' } }, t('wifi.fallback')),
+          h('div', { className: 'ch-actions', style: { marginTop: '8px' } },
+            h('a', { className: 'ch-btn', href: info?.guideUrl, target: '_blank', rel: 'noopener noreferrer' }, t('wifi.guide')),
+            h('button', { type: 'button', className: 'ch-btn ghost', onClick: () => copyText(info?.miniProgramUrl || '', 'mini') }, copied === 'mini' ? t('wifi.copied') : t('wifi.miniProgram')))))
 
       const enrollForm = h('section', { className: 'ch-card' },
         h('h2', { style: { margin: '0 0 5px', fontSize: '18px' } }, t('bind.title')),
-        h('p', { className: 'ch-sub', style: { margin: '0 0 13px' } }, t('bind.intro')),
+        h('p', { className: 'ch-sub', style: { margin: '0 0 8px' } }, t('bind.intro')),
+        h('div', { className: 'ch-sub', style: { margin: '0 0 13px' } }, t('bind.appHint')),
         companyAdmins.length > 0
           ? h('form', { className: 'ch-form', onSubmit: generateCode, style: { marginBottom: '16px', paddingBottom: '16px', borderBottom: '1px solid var(--dsw-alias-border-l1)' } },
             h('label', null, t('bind.company'), h('select', { className: 'ch-input', value: companyId, onChange: e => setCompanyId(e.target.value), disabled: !!busy },

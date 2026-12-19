@@ -50,15 +50,23 @@ agent and Context Hub work on top, including the
 ## DSH AI Passport plugin
 
 This repository also packages the **`@foldingspaceintelligence/dsh-ai-passport`**
-plugin for [DeepSeek Harness](https://github.com/deepseek-ai). Version 0.1.0
-discovers a USB-attached badge, shows the official Bluetooth Wi-Fi provisioning
-guidance, generates or accepts a one-time Context Hub enrollment code, binds the
-badge to the owner's Feishu identity, and provides a host-side notification
-inbox with acknowledgement.
+plugin for [DeepSeek Harness](https://github.com/deepseek-ai). Version 0.2.0
+adds a **self-hosted Bluetooth provisioning page** that talks directly to the
+badge's BLUFI GATT service through Web Bluetooth in desktop Chrome or Edge. The
+page does not depend on the official WeChat mini program. The SSID and password
+stay in the local DSH Host and are sent using DH-1024 + AES-128-CFB + CRC16.
+
+It also discovers a USB-attached badge, generates or accepts a one-time Context
+Hub enrollment code, binds the badge to the owner's Feishu identity, and
+provides a host-side notification inbox with acknowledgement. The Feishu OAuth
+app is the existing Context Hub gateway app; no separate Feishu app is required
+for this plugin.
 
 The current release is a **host companion**: it does not yet write Wi-Fi
-credentials or tokens into the badge over USB. Direct firmware delivery,
-approval responses, and voice feedback are the next milestones. See the plugin
+credentials or tokens into the badge over USB. Wi-Fi provisioning is implemented;
+profile, avatar, and name settings still need the corresponding firmware
+configuration GATT protocol from the colleague's Nil Passport source. Direct
+firmware token delivery, approval responses, and voice feedback are next. See the plugin
 metadata in [`package.json`](/package.json), [`passport.js`](/passport.js), and
 [`client.js`](/client.js). Run the plugin tests with `node --test *.test.js`.
 

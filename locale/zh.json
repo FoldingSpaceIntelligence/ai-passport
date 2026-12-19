@@ -1,6 +1,6 @@
 {
   "meta": {
-    "title": "AI 工牌",
-    "description": "在 DSH 中辅助配置 AI 电子工牌：识别 USB、查看官方蓝牙配网指引、生成或使用一次性入网码，并通过飞书绑定 Context Hub，查看工牌通知与已读回执。"
+    "title": "AI Passport",
+    "description": "在 DSH 中配置 AI Passport：自带蓝牙配网页面（Web Bluetooth + 加密 BluFi）、识别 USB、生成或使用一次性入网码，通过飞书绑定 Context Hub，并查看工牌通知与已读回执。"
   }
 }

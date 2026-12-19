@@ -27,7 +27,7 @@
 **FoldingSpace AI Passport** 由 **FoldingSpace Intelligence** 维护，是开源
 [FoloToy AI Passport](https://github.com/FoloToy/ai-passport) 的下游版本。
 我们保留上游的硬件基线与工程约定，并在其上构建自己的 AI Agent 与 Context Hub
-工作，包括 [DSH AI 工牌插件](#dsh-ai-passport-插件)。
+工作，包括 [DSH AI Passport 插件](#dsh-ai-passport-插件)。
 
 > [!NOTE]
 > **上游致谢。** 原始硬件设计、固件基线、文档与 FoloToy 品牌来自 FoloToy。
@@ -46,12 +46,18 @@
 ## DSH AI Passport 插件
 
 本仓库同时提供 **`@foldingspaceintelligence/dsh-ai-passport`**，这是
-[DeepSeek Harness](https://github.com/deepseek-ai) 的 AI 电子工牌插件。0.1.0 版本
-可以识别 USB 连接的工牌、展示官方蓝牙配网指引、生成或接受一次性 Context Hub
-入网码、用飞书身份绑定工牌，并提供电脑端通知收件箱与确认收到回执。
+[DeepSeek Harness](https://github.com/deepseek-ai) 的 AI Passport 插件。0.2.0 版本
+新增**自研蓝牙配网页面**：在桌面版 Chrome / Edge 中通过 Web Bluetooth 直接连接工牌的
+BLUFI GATT 服务，不依赖官方微信小程序。SSID 与密码留在本机 DSH Host，使用
+DH‑1024 + AES‑128‑CFB + CRC16 加密发送给工牌。
 
-当前版本是**电脑端配套**，还没有通过 USB 直接向工牌写入 Wi‑Fi 或令牌。固件端消费
-通知、审批结果与语音反馈是后续里程碑。插件元数据见 [`package.json`](/package.json)，
+插件也支持识别 USB 工牌、生成或接受一次性 Context Hub 入网码、用飞书身份绑定，
+并提供电脑端通知收件箱与确认收到回执。飞书 OAuth 应用复用 Context Hub 网关现有
+应用，本插件无需另建飞书应用。
+
+当前版本是**电脑端配套**：Wi‑Fi 配网已实现；头像、姓名等配置仍需同事的 Nil
+Passport 固件源码提供对应 GATT 协议。通过 USB 直接向工牌写入令牌、固件端消费通知、
+审批结果与语音反馈是后续里程碑。插件元数据见 [`package.json`](/package.json)，
 核心代码见 [`passport.js`](/passport.js) 与 [`client.js`](/client.js)。运行
 `node --test *.test.js` 可执行插件测试。
 
@@ -60,7 +66,7 @@
 | 我想要…… | 从这里开始 |
 | --- | --- |
 | 使用设备、体验原始玩法 | [FoloToy 上游：快速上手](https://ai-passport.folotoy.cn/guides/getting-started/) · [上游玩法库](https://ai-passport.folotoy.cn/plays/) |
-| 安装、使用我们的 DSH 工牌插件 | [DSH AI 工牌插件](#dsh-ai-passport-插件) |
+| 安装、使用我们的 DSH 插件 | [DSH AI Passport 插件](#dsh-ai-passport-插件) |
 | 让 AI 开发自定义应用 | [Agent 规范](/AGENTS.zh_CN.md) · [AI 开发指南](/docs/development/ai-guide.zh_CN.md) · [必需技能](/skills/README.zh_CN.md) |
 | 准备环境、编译固件 | [环境准备](/docs/development/engineering/environment-setup.zh_CN.md) · [构建与测试](/docs/development/engineering/build-and-test.zh_CN.md) |
 | 了解硬件、参与贡献 | [硬件指南](/docs/hardware-design/AI_HARDWARE_DEVELOPMENT_GUIDE.zh_CN.md) · [贡献指南](/.github/CONTRIBUTING.zh_CN.md) |

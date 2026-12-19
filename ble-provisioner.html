@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>AI Passport · 自研蓝牙配网</title>
+  <style>
+    :root{color-scheme:dark;--ink:#eaf7ef;--muted:#92a99d;--green:#76f0aa;--green-deep:#0b4f36;--panel:#10241d;--line:#24493b;--danger:#ff9c8f;--amber:#ffd28a;--blue:#8bc8ff}
+    *{box-sizing:border-box} body{margin:0;min-height:100vh;background:radial-gradient(circle at 88% 8%,#153f33 0,transparent 32%),linear-gradient(160deg,#06130f,#081712 45%,#07100d);color:var(--ink);font:15px/1.55 ui-sans-serif,system-ui,-apple-system,"PingFang SC","Microsoft YaHei",sans-serif}
+    .shell{max-width:1040px;margin:0 auto;padding:34px 24px 60px}.top{display:flex;align-items:center;gap:14px;margin-bottom:28px}.mark{width:46px;height:46px;border-radius:13px;background:var(--green);display:grid;place-items:center;box-shadow:0 0 36px #76f0aa22}.mark svg{width:30px;height:30px}.eyebrow{font-size:11px;letter-spacing:.17em;color:var(--green);font-weight:700}.brand h1{margin:2px 0 0;font-size:26px;letter-spacing:-.02em}.brand h1 span{font-weight:400;color:var(--muted);font-size:16px;margin-left:8px}.pill{margin-left:auto;border:1px solid var(--line);border-radius:99px;padding:5px 11px;font-size:12px;color:var(--muted);white-space:nowrap}.pill.live{color:var(--green);border-color:#2e7c5c;background:#0e3225}.pill.ok{color:#08261b;background:var(--green);border-color:var(--green);font-weight:700}.pill.bad{color:var(--danger);border-color:#6f3934}
+    .hero{padding:22px 24px;border:1px solid var(--line);border-radius:16px;background:linear-gradient(120deg,#102b22e6,#0b1c17e6);margin-bottom:18px}.hero h2{margin:0 0 7px;font-size:23px}.hero p{margin:0;color:var(--muted);max-width:800px}.chips{display:flex;gap:8px;flex-wrap:wrap;margin-top:14px}.chip{font-size:11px;letter-spacing:.05em;color:#bde8d3;border:1px solid var(--line);border-radius:5px;padding:3px 7px}
+    .grid{display:grid;grid-template-columns:1fr 1fr;gap:16px}.card{border:1px solid var(--line);border-radius:15px;background:#0c1d18d9;padding:20px}.card.wide{grid-column:1/-1}.num{color:var(--green);font:700 11px/1 ui-monospace,monospace;letter-spacing:.15em}.card h3{margin:7px 0 5px;font-size:19px}.card p{margin:0 0 12px;color:var(--muted);font-size:13px}.card button,.card input{font:inherit}.btn{border:1px solid #3a785c;border-radius:9px;background:#123627;color:var(--ink);padding:10px 14px;font-weight:650;cursor:pointer}.btn:hover:not(:disabled){border-color:var(--green);background:#184a35}.btn.primary{background:var(--green);color:#062217;border-color:var(--green)}.btn.primary:hover:not(:disabled){background:#9bffc4}.btn:disabled{opacity:.42;cursor:not-allowed}.btn.ghost{background:transparent}.row{display:flex;gap:9px;align-items:center;flex-wrap:wrap}.device{border:1px dashed #315d49;border-radius:9px;padding:10px 12px;margin:12px 0;color:#c9e9d7;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:12px;overflow-wrap:anywhere}
+    form{display:grid;gap:12px}label{display:grid;gap:5px;color:#bcd6c8;font-size:12px;font-weight:650}input{width:100%;border:1px solid var(--line);border-radius:8px;background:#07130f;color:var(--ink);padding:10px 11px;outline:none}input:focus{border-color:var(--green);box-shadow:0 0 0 2px #76f0aa18}.hint{color:var(--muted);font-size:12px;margin:11px 0 0}.statusbar{display:flex;align-items:center;gap:10px}.dot{width:9px;height:9px;border-radius:50%;background:#61796d;flex:0 0 auto}.dot.on{background:var(--green);box-shadow:0 0 12px #76f0aa}.dot.warn{background:var(--amber)}.dot.bad{background:var(--danger)}#statusText{font-weight:650}#detail{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:12px;color:var(--muted);margin-top:10px;white-space:pre-wrap;overflow-wrap:anywhere}.note{font-size:12px;color:var(--muted);border-left:2px solid #2c6a50;padding-left:11px;margin-top:14px}.error{color:var(--danger)}.ok{color:var(--green)}.footer{text-align:center;color:#60786c;font-size:12px;margin-top:22px}.hidden{display:none!important}@media(max-width:720px){.grid{grid-template-columns:1fr}.shell{padding:22px 15px 40px}.brand h1{font-size:22px}.brand h1 span{display:block;margin:4px 0 0}.pill{margin-left:0}.top{flex-wrap:wrap}}
+  </style>
+</head>
+<body data-token="__AI_PASSPORT_BLE_TOKEN__">
+  <main class="shell">
+    <header class="top">
+      <div class="mark" aria-hidden="true"><svg viewBox="0 0 36 36" fill="none"><rect x="8" y="4.5" width="20" height="27" rx="5" fill="#0b4f36"/><rect x="11.5" y="8" width="13" height="13" rx="1.8" fill="#08271c"/><rect x="14.6" y="11.5" width="2.4" height="2.6" rx=".7" fill="#76f0aa"/><rect x="19" y="11.5" width="2.4" height="2.6" rx=".7" fill="#76f0aa"/><path d="M14.4 17.4c1.9 1.9 5.3 1.9 7.2 0" stroke="#76f0aa" stroke-width="1.4" stroke-linecap="round"/><rect x="15.3" y="23.4" width="5.4" height="2.4" rx="1.2" fill="#339b6e"/></svg></div>
+      <div class="brand"><div class="eyebrow">FOLDINGSPACE INTELLIGENCE</div><h1>AI Passport <span>自研蓝牙配网</span></h1></div>
+      <div id="pill" class="pill">未连接</div>
+    </header>
+    <section class="hero">
+      <h2>不经过官方小程序，也能把 AI Passport 连上 Wi‑Fi。</h2>
+      <p>这是随 DSH 插件提供的本地配网工具。浏览器通过 Web Bluetooth 直接连接工牌的 BLUFI GATT 服务；SSID 和密码只交给本机 DSH Host，用 DH‑1024 + AES‑128‑CFB + CRC16 加密后发送给工牌，不经过第三方云。</p>
+      <div class="chips"><span class="chip">WEB BLUETOOTH</span><span class="chip">BLUFI GATT</span><span class="chip">LOCALHOST ONLY</span><span class="chip">NO CREDENTIAL STORAGE</span></div>
+    </section>
+    <div class="grid">
+      <section class="card">
+        <div class="num">STEP 01</div><h3>选择 AI Passport</h3>
+        <p>保持工牌开机，在当前工牌固件上长按下键进入 BLUFI Setup 广播状态，再让这张页面请求附近设备。浏览器会弹出安全选择器，只显示名称以 <code>BLUFI_</code> 开头或提供 BLUFI 服务的设备。</p>
+        <div class="row"><button id="choose" class="btn primary" type="button">选择 AI Passport</button><button id="forget" class="btn ghost" type="button" disabled>断开</button></div>
+        <div id="deviceInfo" class="device">尚未选择设备</div>
+        <div class="hint">请使用桌面版 Chrome 或 Edge 打开本页；DSH 内置窗口不支持 Web Bluetooth。</div>
+      </section>
+      <section class="card">
+        <div class="num">STEP 02</div><h3>配置 2.4 GHz Wi‑Fi</h3>
+        <p>先选择并连接上面的工牌，再填写 Wi‑Fi 信息。密码为空表示开放网络。凭据不会保存到插件状态、日志或磁盘。</p>
+        <form id="wifiForm">
+          <label>Wi‑Fi 名称（SSID）<input id="ssid" name="ssid" autocomplete="off" maxlength="32" required placeholder="仅支持 2.4 GHz Wi‑Fi"></label>
+          <label>Wi‑Fi 密码<input id="password" name="password" type="password" autocomplete="new-password" maxlength="64" placeholder="开放网络可留空"></label>
+          <div class="row"><button id="connect" class="btn primary" type="submit" disabled>连接并写入 Wi‑Fi</button><button id="scan" class="btn ghost" type="button" disabled>扫描附近 Wi‑Fi</button></div>
+        </form>
+        <div id="networks" class="device hidden"></div>
+      </section>
+      <section class="card wide">
+        <div class="row"><div class="statusbar"><span id="dot" class="dot"></span><span id="statusText">等待选择设备</span></div><span id="version" class="pill">BLUFI V1</span></div>
+        <div id="detail">先在 Step 01 选择工牌。</div>
+        <p class="note">这个工具只发送 Wi‑Fi 凭据并读取连接状态。头像、名字、角色卡等配置需要同事的 Nil Passport 固件源码提供对应 GATT 配置协议；当前不会伪造这些设置。</p>
+      </section>
+    </div>
+    <div class="footer">AI Passport · FoldingSpace Intelligence · local-only provisioning companion</div>
+  </main>
+  <script src="./page.js"></script>
+</body>
+</html>

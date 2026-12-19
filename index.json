@@ -2,11 +2,11 @@
   "format": 1,
   "title": {
     "en": "AI Passport for DeepSeek Harness",
-    "zh": "AI 工牌 · DeepSeek Harness 插件"
+    "zh": "AI Passport · DeepSeek Harness 插件"
   },
   "description": {
     "en": "The DSH companion for AI Passport badges.",
-    "zh": "FoldingSpace Intelligence 发布的 AI 工牌 DSH 配套插件。"
+    "zh": "FoldingSpace Intelligence 发布的 AI Passport DSH 配套插件。"
   },
   "metadata": {
     "categories": {
@@ -23,11 +23,11 @@
       "name": "@foldingspaceintelligence/dsh-ai-passport",
       "title": {
         "en": "AI Passport",
-        "zh": "AI 工牌"
+        "zh": "AI Passport"
       },
       "description": {
-        "en": "Set up an AI Passport badge from DSH: discover its USB port, follow the official Bluetooth Wi-Fi setup, create or use a one-time enrollment code, bind it to Context Hub with Feishu and read badge notifications with acknowledgements.",
-        "zh": "在 DSH 中辅助配置 AI 电子工牌：发现 USB 工牌串口、查看官方蓝牙配网指引、生成或使用一次性入网码、完成 Context Hub 飞书绑定，并拉取工牌通知与已读回执。"
+        "en": "Set up an AI Passport from DSH: use the self-hosted encrypted BluFi provisioning page over Web Bluetooth, discover its USB port, create or use a one-time enrollment code, bind it to Context Hub with Feishu and read badge notifications with acknowledgements.",
+        "zh": "在 DSH 中配置 AI Passport：自带蓝牙配网页（Web Bluetooth + 加密 BluFi），识别 USB 工牌串口，生成或使用一次性入网码，完成 Context Hub 飞书绑定，并拉取工牌通知与已读回执。"
       },
       "icon": "https://cdn.jsdelivr.net/gh/FoldingSpaceIntelligence/ai-passport@main/icon.svg",
       "author": "FoldingSpace Intelligence",
@@ -48,7 +48,7 @@
       },
       "versions": [
         {
-          "version": "0.1.0",
+          "version": "0.2.0",
           "publishTimestamp": 1797700858,
           "source": {
             "type": "git",
