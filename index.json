@@ -49,11 +49,11 @@
       "versions": [
         {
           "version": "0.2.2",
-          "publishTimestamp": 1797703862,
+          "publishTimestamp": 1797704126,
           "source": {
             "type": "git",
             "url": "https://github.com/FoldingSpaceIntelligence/ai-passport",
-            "commit": "195537c770fca8060da76e7817df1a83fc538551"
+            "commit": "67aca5d712e81f1629ad8d114bc46a8001dd1dc3"
           },
           "engines": {
             "dsh": "^0.3.0-rc.1"
