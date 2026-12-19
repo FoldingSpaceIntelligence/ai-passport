@@ -1,0 +1,778 @@
+window.__ModuleLoader__.load({
+  id: '@foldingspaceintelligence/dsh-ai-passport',
+  factory(require) {
+    const React = require('react')
+    const h = React.createElement
+    const NS = 'ai-passport'
+    const clientVersion = '0.1.0'
+
+    const zh = {
+      'panel': 'AI 工牌',
+      'title': 'AI Passport',
+      'subtitle': '在电脑上辅助配置 AI 电子工牌：官方蓝牙配网指引、Context Hub 飞书绑定和通知回执。',
+      'loading': '正在读取本机工牌配置…',
+      'refresh': '刷新状态',
+      'refreshing': '正在刷新…',
+      'device.title': '1 · 发现工牌',
+      'device.found': '已发现 USB 工牌串口',
+      'device.none': '尚未检测到 USB 工牌串口',
+      'device.hint': '插好数据线并保持工牌开机；如果没出现，可拔插一次再刷新。',
+      'device.idHint': '建议设备 ID：{id}',
+      'device.usbOnly': '本版是 DSH 主机侧配套，不会向固件写入数据。实体工牌要通过 USB 直接接收 Wi‑Fi 和令牌，还需要在同事的 Nil Passport 固件源码上增加控制协议。',
+      'wifi.title': '2 · 官方蓝牙配网',
+      'wifi.intro': '当前工牌使用 BLUFI 蓝牙配网。请在手机微信打开官方 AI Passport 小程序，按下面步骤连接 2.4 GHz Wi‑Fi。',
+      'wifi.step1': '工牌保持开机；当前固件长按下键进入蓝牙配网（官方出厂固件按设备菜单提示）。',
+      'wifi.step2': '打开手机蓝牙并让工牌靠近手机，在“附近的设备”中选择你的 AI Passport。',
+      'wifi.step3': '填写 2.4 GHz Wi‑Fi 名称和密码，等待“配网成功”。',
+      'wifi.guide': '打开官方使用文档',
+      'wifi.miniProgram': '复制官方小程序链接',
+      'wifi.copied': '已复制',
+      'wifi.note': '官方文档也提供 AI Passport 微信小程序入口和设备按键说明。',
+      'bind.title': '3 · Context Hub 与飞书绑定',
+      'bind.intro': '管理员先生成一次性入网码；这里通过 Context Hub 的电子工牌入网流程，用你的飞书身份绑定这台工牌。',
+      'bind.company': '本机可生成入网码的管理员公司',
+      'bind.noCompany': '没有找到本机 Agent Company 管理员入网凭据。请让管理员在其他电脑生成入网码，再粘贴到下面。',
+      'bind.role': '职位 / 称谓（可选）',
+      'bind.rolePh': '例如：创始人 / 产品经理',
+      'bind.generate': '生成一次性入网码',
+      'bind.generating': '正在生成入网码…',
+      'bind.codeOnce': '入网码只显示这一次，复制后填到下面。',
+      'bind.expires': '有效期至 {time}',
+      'bind.copyCode': '复制入网码',
+      'bind.code': '一次性入网码',
+      'bind.codePh': '粘贴管理员生成的入网码',
+      'bind.deviceId': '设备 ID',
+      'bind.deviceName': '工牌名称',
+      'bind.deviceNamePh': '例如：John 的 AI 工牌',
+      'bind.endpoint': 'Context Hub 网关',
+      'bind.start': '打开飞书授权',
+      'bind.starting': '正在开始授权…',
+      'bind.pendingTitle': '等待手机飞书授权',
+      'bind.pendingHint': '打开飞书授权页，用你的飞书账号确认授权。完成后本页会自动刷新。',
+      'bind.openAuth': '打开飞书授权页',
+      'bind.userCode': '验证码：{code}',
+      'bind.waiting': '正在等待授权完成…',
+      'bind.cancel': '取消授权',
+      'bind.approved': '飞书绑定成功，device token 已安全保存到本机。',
+      'bind.generated': '一次性入网码已生成。',
+      'bind.started': '已发起飞书授权，请打开授权页完成。',
+      'bind.expired': '授权流程已过期，请重新生成或输入入网码。',
+      'bind.cleared': '已清除本机保存的工牌绑定。',
+      'bind.boundTitle': '已绑定 Context Hub 电子工牌',
+      'bind.person': '飞书身份',
+      'bind.network': '网络',
+      'bind.device': '工牌',
+      'bind.gateway': '网关',
+      'bind.clear': '清除本机绑定',
+      'bind.confirmClear': '确认清除本机绑定',
+      'bind.clearHint': '清除只删除这台电脑保存的 device token，不会自动在网关撤销设备记录。',
+      'notif.title': '电脑端工牌通知',
+      'notif.intro': '使用本机保存的 device token 从 Context Hub 拉取发给你的 passport 通知。当前为电脑端代收；实体工牌固件接入后会消费同一批通知。',
+      'notif.refresh': '拉取通知',
+      'notif.loading': '正在拉取通知…',
+      'notif.empty': '暂无工牌通知。',
+      'notif.unread': '{n} 条未确认',
+      'notif.ack': '确认收到',
+      'notif.acking': '正在确认…',
+      'notif.acked': '已确认',
+      'notif.note': '这里只做“已读 / 确认收到”回执（ACK），不会批准或拒绝审批。审批结果与语音反馈需要后续 Hub 协议和工牌固件一起实现。',
+      'notif.created': '发出时间',
+      'notif.source': '来源成员',
+      'notif.kind.approval': '待审批',
+      'notif.kind.todo': '待办',
+      'notif.kind.notice': '通知',
+      'notif.kind.message': '消息',
+      'notif.kind.other': '活动',
+      'update.check': '检查更新',
+      'update.checkAgain': '再次检查',
+      'update.checking': '正在检查…',
+      'update.available': '发现新版本 v{version}',
+      'update.latest': '已是最新',
+      'update.updateTo': '更新到 v{version}',
+      'update.updatingHint': '正在从 GitHub 安装新版。更新期间「AI 工牌」会从侧栏和插件列表短暂消失（可能 1–3 分钟），请等待，不要到「发现」重复点安装。',
+      'update.installed': 'v{version} 已安装，正在刷新…',
+      'update.restartRequired': 'v{version} 已安装，重启 DSH 后生效。',
+      'update.lastUpdated': '上次更新 v{from} → v{to} 已完成。',
+      'update.lastFailed': '上次更新到 v{to} 未完成：{message}',
+      'update.lastIncomplete': '上次更新到 v{to} 没有完成，可重新检查更新；更新期间请勿到「发现」重复安装。',
+      'update.failed': '检查更新失败',
+      'update.failedShort': '操作失败：{message}',
+      'update.networkRetry': '连接中断，正在核对新版是否已安装…',
+      'update.verifyFailed': '未能确认新版已生效。请完全退出并重新打开 DSH，再到「插件」页确认 @foldingspaceintelligence/dsh-ai-passport 的版本。',
+      'update.timeout': '等待新版生效超时。请完全退出并重新打开 DSH，并在「插件」页确认只剩新版 AI 工牌插件。',
+      'update.reason.registry': '当前为 npm 安装，请到 DSH 的插件页检查版本并更新。',
+      'update.reason.not-git': '当前不是固定提交的 Git 安装，无法使用站内一键更新；请按文档从插件索引重新安装。',
+      'update.reason.not-installed': 'DSH 没有把本插件列为当前 profile 的安装，无法自动更新。',
+      'update.reason.manager-unavailable': 'DSH 插件管理器不可用，无法自动更新。',
+      'update.reason.unsupported-source': '更新索引中的版本不是可用的 Git 来源。',
+      'update.reason.unknown': '当前安装方式无法使用站内一键更新。',
+      'version.mismatch': '前后端版本未对齐：页面 v{client}，宿主 v{host}。请完全退出并重新打开 DSH。',
+    }
+
+    const en = {
+      'panel': 'AI Passport',
+      'title': 'AI Passport',
+      'subtitle': 'Set up your AI Passport badge from the computer: official Bluetooth pairing guidance, Context Hub Feishu binding and notification acknowledgements.',
+      'loading': 'Reading the local badge configuration…',
+      'refresh': 'Refresh status',
+      'refreshing': 'Refreshing…',
+      'device.title': '1 · Discover badge',
+      'device.found': 'USB badge serial port found',
+      'device.none': 'No USB badge serial port detected',
+      'device.hint': 'Connect a data cable and keep the badge powered on. If it is missing, reconnect it and refresh.',
+      'device.idHint': 'Suggested device ID: {id}',
+      'device.usbOnly': 'This release is the DSH host companion; it never writes to firmware. Direct USB Wi‑Fi and token delivery to the physical badge requires a control protocol added to the Nil Passport firmware source.',
+      'wifi.title': '2 · Official Bluetooth Wi-Fi setup',
+      'wifi.intro': 'The current badge uses BLUFI Bluetooth provisioning. Open the official AI Passport mini program in WeChat on your phone and connect a 2.4 GHz Wi‑Fi network.',
+      'wifi.step1': 'Keep the badge on. On the current firmware, long-press Down to open Bluetooth provisioning (official firmware follows its on-device menu).',
+      'wifi.step2': 'Turn on phone Bluetooth and bring the badge nearby. Choose your AI Passport under nearby devices.',
+      'wifi.step3': 'Enter the 2.4 GHz Wi‑Fi name and password and wait for “connected”.',
+      'wifi.guide': 'Open the official guide',
+      'wifi.miniProgram': 'Copy official mini program link',
+      'wifi.copied': 'Copied',
+      'wifi.note': 'The official guide also links the AI Passport WeChat mini program and describes the hardware buttons.',
+      'bind.title': '3 · Context Hub and Feishu binding',
+      'bind.intro': 'A company admin creates a one-time enrollment code. This panel then uses the Context Hub passport enrollment flow to bind the badge to your Feishu identity.',
+      'bind.company': 'Admin company on this computer',
+      'bind.noCompany': 'No local Agent Company admin credential was found. Ask an admin on another computer for an enrollment code and paste it below.',
+      'bind.role': 'Role / title (optional)',
+      'bind.rolePh': 'e.g. Founder / Product manager',
+      'bind.generate': 'Create one-time enrollment code',
+      'bind.generating': 'Creating enrollment code…',
+      'bind.codeOnce': 'The code is shown only once. Copy it and paste it below.',
+      'bind.expires': 'Valid until {time}',
+      'bind.copyCode': 'Copy code',
+      'bind.code': 'One-time enrollment code',
+      'bind.codePh': 'Paste the admin’s enrollment code',
+      'bind.deviceId': 'Device ID',
+      'bind.deviceName': 'Badge name',
+      'bind.deviceNamePh': 'e.g. John’s AI Passport',
+      'bind.endpoint': 'Context Hub gateway',
+      'bind.start': 'Open Feishu authorization',
+      'bind.starting': 'Starting authorization…',
+      'bind.pendingTitle': 'Waiting for Feishu authorization',
+      'bind.pendingHint': 'Open the Feishu authorization page and approve with your Feishu account. This page refreshes automatically.',
+      'bind.openAuth': 'Open Feishu authorization page',
+      'bind.userCode': 'Verification code: {code}',
+      'bind.waiting': 'Waiting for authorization…',
+      'bind.cancel': 'Cancel authorization',
+      'bind.approved': 'Feishu binding succeeded. The device token is stored safely on this computer.',
+      'bind.generated': 'One-time enrollment code created.',
+      'bind.started': 'Feishu authorization started. Open the authorization page to continue.',
+      'bind.expired': 'The authorization expired. Generate or enter an enrollment code again.',
+      'bind.cleared': 'Removed the locally stored badge binding.',
+      'bind.boundTitle': 'Context Hub badge bound',
+      'bind.person': 'Feishu identity',
+      'bind.network': 'Network',
+      'bind.device': 'Badge',
+      'bind.gateway': 'Gateway',
+      'bind.clear': 'Clear local binding',
+      'bind.confirmClear': 'Confirm clearing local binding',
+      'bind.clearHint': 'Clearing only removes the device token from this computer; it does not automatically revoke the device record on the gateway.',
+      'notif.title': 'Computer-side badge notifications',
+      'notif.intro': 'This panel uses the locally stored device token to read your passport notifications from Context Hub. It is a host-side inbox for now; once badge firmware is connected it will consume the same notifications.',
+      'notif.refresh': 'Fetch notifications',
+      'notif.loading': 'Fetching notifications…',
+      'notif.empty': 'No badge notifications.',
+      'notif.unread': '{n} unacknowledged',
+      'notif.ack': 'Acknowledge',
+      'notif.acking': 'Acknowledging…',
+      'notif.acked': 'Acknowledged',
+      'notif.note': 'This only sends a read/acknowledgement receipt (ACK). It does not approve or reject an item. Approval decisions and voice feedback require the later Hub protocol and badge firmware.',
+      'notif.created': 'Created',
+      'notif.source': 'Source member',
+      'notif.kind.approval': 'Approval',
+      'notif.kind.todo': 'To-do',
+      'notif.kind.notice': 'Notice',
+      'notif.kind.message': 'Message',
+      'notif.kind.other': 'Activity',
+      'update.check': 'Check for updates',
+      'update.checkAgain': 'Check again',
+      'update.checking': 'Checking…',
+      'update.available': 'Version v{version} is available',
+      'update.latest': 'Up to date',
+      'update.updateTo': 'Update to v{version}',
+      'update.updatingHint': 'Installing the new release from GitHub. The AI Passport panel briefly disappears from the sidebar and plugin list (1–3 minutes). Please wait and do not install again from Discover.',
+      'update.installed': 'v{version} installed. Refreshing…',
+      'update.restartRequired': 'v{version} installed. Restart DSH to apply it.',
+      'update.lastUpdated': 'Last update v{from} → v{to} completed.',
+      'update.lastFailed': 'Last update to v{to} did not finish: {message}',
+      'update.lastIncomplete': 'Last update to v{to} did not finish. Check for updates again, and do not reinstall from Discover while an update is running.',
+      'update.failed': 'Update check failed',
+      'update.failedShort': 'Action failed: {message}',
+      'update.networkRetry': 'The connection dropped. Checking whether the new version is installed…',
+      'update.verifyFailed': 'Could not confirm the new version. Quit and reopen DSH completely, then confirm the @foldingspaceintelligence/dsh-ai-passport version in Plugins.',
+      'update.timeout': 'Timed out waiting for the new version. Quit and reopen DSH completely, then confirm in Plugins that only the new AI Passport plugin remains.',
+      'update.reason.registry': 'This is an npm installation. Check and update it from the DSH Plugins page.',
+      'update.reason.not-git': 'This is not a commit-pinned Git install, so the in-plugin updater cannot replace it. Reinstall from the plugin index as documented.',
+      'update.reason.not-installed': 'DSH does not list this plugin as installed in the current profile.',
+      'update.reason.manager-unavailable': 'The DSH plugin manager is unavailable.',
+      'update.reason.unsupported-source': 'The listed version is not a usable Git source.',
+      'update.reason.unknown': 'This installation cannot use the in-plugin updater.',
+      'version.mismatch': 'Frontend and Host versions differ: page v{client}, Host v{host}. Quit and reopen DSH completely.',
+    }
+
+    const CSS = `
+.ch-page{height:100%;overflow-y:auto;overflow-x:hidden;padding:26px 28px 44px;box-sizing:border-box;background:var(--dsw-alias-bg-base);color:var(--dsw-alias-label-primary);font-size:14px;line-height:1.55;overscroll-behavior:contain}
+.ch-inner{max-width:1080px;margin:0 auto}
+.ch-head{display:flex;flex-wrap:wrap;gap:12px;align-items:flex-start;margin-bottom:18px}
+.ch-head h1{margin:0 0 4px;font-size:26px;line-height:1.25;letter-spacing:-.02em}
+.ch-head p{margin:0;color:var(--dsw-alias-label-secondary);max-width:760px}
+.ch-badge{display:inline-flex;align-items:center;gap:5px;padding:3px 9px;border-radius:99px;font-size:12px;border:1px solid var(--dsw-alias-border-l1);color:var(--dsw-alias-label-secondary);white-space:nowrap}
+.ch-badge.good{color:#147a4b;border-color:color-mix(in srgb,#147a4b 35%,transparent);background:color-mix(in srgb,#147a4b 8%,transparent)}
+.ch-card{padding:18px;border:1px solid var(--dsw-alias-border-l1);border-radius:14px;background:var(--dsw-alias-bg-layer-1);margin-bottom:16px}
+.ch-form{display:grid;gap:12px}
+.ch-form label{display:grid;gap:6px;font-size:12px;font-weight:650}
+.ch-input{width:100%;box-sizing:border-box;height:38px;border-radius:9px;border:1px solid var(--dsw-alias-border-l1);background:var(--dsw-alias-bg-layer-2);color:inherit;padding:0 11px;font:inherit}
+.ch-actions{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.ch-btn{appearance:none;border:1px solid var(--dsw-alias-border-l1);background:var(--dsw-alias-bg-layer-2);color:inherit;border-radius:8px;height:34px;padding:0 13px;font:inherit;font-weight:600;cursor:pointer;text-decoration:none;display:inline-flex;align-items:center;justify-content:center;gap:5px;box-sizing:border-box}
+.ch-btn:disabled{opacity:.5;cursor:default}
+.ch-btn.primary{color:#fff;border-color:#146ef5;background:#146ef5}
+.ch-btn.ghost{background:transparent}
+.ch-sub{font-size:12px;color:var(--dsw-alias-label-secondary)}
+.ch-error{padding:10px 12px;border-radius:9px;margin-bottom:12px;color:#b42318;background:color-mix(in srgb,#b42318 8%,transparent);border:1px solid color-mix(in srgb,#b42318 25%,transparent);overflow-wrap:anywhere}
+.ch-notice{padding:10px 12px;border-radius:9px;margin-bottom:12px;color:#147a4b;background:color-mix(in srgb,#147a4b 8%,transparent);border:1px solid color-mix(in srgb,#147a4b 25%,transparent)}
+.ch-warn{padding:10px 12px;border-radius:9px;margin-bottom:12px;color:#8d5a00;background:color-mix(in srgb,#b7791f 10%,transparent);border:1px solid color-mix(in srgb,#b7791f 25%,transparent)}
+.ch-network-list{display:grid;gap:7px;margin:7px 0 0}
+.ch-network{display:flex;align-items:center;gap:8px;padding:9px 10px;border:1px solid var(--dsw-alias-border-l1);border-radius:9px;background:var(--dsw-alias-bg-layer-2);cursor:pointer}
+.ch-network.selected{border-color:#146ef5;box-shadow:0 0 0 1px #146ef5 inset}
+.ch-network input{margin:0}
+.ch-stats{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0}
+.ch-stat{min-width:120px;flex:1;padding:10px 12px;border:1px solid var(--dsw-alias-border-l1);border-radius:10px;background:var(--dsw-alias-bg-layer-2)}
+.ch-stat b{display:block;font-size:20px;line-height:1.2}
+.ch-section-title{display:flex;align-items:center;gap:8px;margin:22px 0 10px;font-size:18px}
+.ch-org{border:1px solid var(--dsw-alias-border-l1);border-radius:12px;background:var(--dsw-alias-bg-layer-1);margin-bottom:11px;overflow:hidden}
+.ch-org > summary{list-style:none;cursor:pointer;padding:13px 15px;display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+.ch-org > summary::-webkit-details-marker{display:none}
+.ch-org > summary::before{content:'▸';color:var(--dsw-alias-label-secondary)}
+.ch-org[open] > summary::before{content:'▾'}
+.ch-org-name{font-weight:700;font-size:16px}
+.ch-org-body{padding:0 15px 15px;border-top:1px solid var(--dsw-alias-border-l1)}
+.ch-org-about{margin:10px 0 0;color:var(--dsw-alias-label-secondary);font-size:12px;overflow-wrap:anywhere}
+.ch-cols{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:12px;margin-top:12px}
+.ch-block{min-width:0;padding:11px 12px;border:1px solid var(--dsw-alias-border-l1);border-radius:10px;background:var(--dsw-alias-bg-layer-2)}
+.ch-block h4{margin:0 0 7px;font-size:12px;color:var(--dsw-alias-label-secondary);letter-spacing:.02em}
+.ch-dept{padding:6px 0;border-top:1px dashed var(--dsw-alias-border-l1)}
+.ch-dept:first-of-type{border-top:0;padding-top:0}
+.ch-dept-name{font-weight:650;font-size:13px}
+.ch-dept-sub{font-size:12px;color:var(--dsw-alias-label-secondary);margin-left:6px}
+.ch-person{display:flex;flex-wrap:wrap;gap:4px 8px;align-items:baseline;padding:3px 0 3px 9px;border-left:2px solid color-mix(in srgb,#146ef5 30%,transparent);margin:3px 0 3px 5px}
+.ch-person b{font-size:12px}
+.ch-chip{display:inline-flex;align-items:center;gap:4px;padding:1px 6px;border-radius:99px;background:var(--dsw-alias-bg-layer-1);border:1px solid var(--dsw-alias-border-l1);font-size:11px;color:var(--dsw-alias-label-secondary);white-space:nowrap}
+.ch-mini-list{display:grid;gap:5px;margin:0;padding:0;list-style:none}
+.ch-mini-list li{font-size:12px;overflow-wrap:anywhere}
+.ch-empty{font-size:12px;color:var(--dsw-alias-label-secondary);padding:5px 0}
+.ch-context-item{padding:12px 14px;border:1px solid var(--dsw-alias-border-l1);border-radius:11px;background:var(--dsw-alias-bg-layer-1);margin-bottom:9px}
+.ch-context-head{display:flex;flex-wrap:wrap;align-items:center;gap:7px;margin-bottom:4px}
+.ch-context-title{font-weight:700;overflow-wrap:anywhere}
+.ch-context-body{white-space:pre-wrap;overflow-wrap:anywhere;color:var(--dsw-alias-label-secondary);font-size:13px}
+.ch-code{font-size:22px;font-weight:700;letter-spacing:.16em;padding:4px 9px;border-radius:8px;background:var(--dsw-alias-bg-layer-2);border:1px solid var(--dsw-alias-border-l1);white-space:nowrap}
+.ch-code-inline{font-size:12px;padding:2px 6px;border-radius:6px;background:var(--dsw-alias-bg-layer-2);border:1px solid var(--dsw-alias-border-l1);overflow-wrap:anywhere}
+.ch-endpoint{overflow-wrap:anywhere;font-size:12px;color:var(--dsw-alias-label-secondary)}
+.ch-app-head{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.ch-app-head h2{margin:0;font-size:18px}
+.ch-app-folded>summary{display:flex;flex-wrap:wrap;align-items:center;gap:8px;cursor:pointer;list-style:none}
+.ch-app-folded>summary::-webkit-details-marker{display:none}
+.ch-app-folded>summary::before{content:'▸';display:inline-block;font-size:14px;color:var(--dsw-alias-label-secondary);transition:transform .15s}
+.ch-app-folded[open]>summary::before{transform:rotate(90deg)}
+.ch-app-summary-title{font-size:18px;font-weight:650}
+.ch-app-expanded{margin-top:10px}
+.ch-app-body{display:flex;flex-wrap:wrap;gap:16px;align-items:flex-start;margin-top:10px}
+.ch-app-main{flex:1;min-width:230px}
+.ch-app-qr{flex:0 0 auto}
+.ch-app-qr img{display:block;width:190px;height:190px;padding:7px;box-sizing:border-box;border-radius:12px;background:#fff;border:1px solid var(--dsw-alias-border-l1)}
+.ch-app-meta{display:grid;gap:4px;margin:7px 0}
+.ch-app-meta b{font-size:12px;color:var(--dsw-alias-label-secondary);font-weight:600}
+.ch-head-tools{display:inline-flex;flex-wrap:wrap;gap:8px;align-items:center;margin-left:auto}
+.ch-version{display:inline-block;border:1px solid var(--dsw-alias-border-l1);border-radius:7px;font-size:13px;line-height:1.5;vertical-align:middle;padding:1px 7px;font-variant-numeric:tabular-nums}
+.ch-version-button{display:inline-flex;align-items:center;gap:5px;cursor:pointer;background:var(--dsw-alias-bg-layer-1);color:var(--dsw-alias-label-primary);font-family:inherit}
+.ch-version-button:hover:not(:disabled){border-color:var(--dsw-alias-brand-primary);background:color-mix(in srgb,var(--dsw-alias-brand-primary) 8%,var(--dsw-alias-bg-layer-1))}
+.ch-version-button:disabled{cursor:default;opacity:.8}
+.ch-version-button.available{border-color:var(--dsw-alias-brand-primary);color:var(--dsw-alias-brand-primary);font-weight:600}
+.ch-version-icon{font-size:14px;line-height:1}
+.ch-update{display:inline-flex;flex-wrap:wrap;align-items:center;gap:6px 8px}
+.ch-update-status{max-width:360px;font-size:12px;line-height:1.45;text-align:left;color:var(--dsw-alias-label-secondary);overflow-wrap:anywhere}
+.ch-update-status.error{color:var(--dsw-alias-state-error-primary)}
+.ch-update-status.warn{color:var(--dsw-alias-state-warn-primary)}
+@media (max-width:760px){.ch-page{padding:18px 14px 34px}.ch-cols{grid-template-columns:minmax(0,1fr)}}
+`
+
+    function PassportIcon({ size = 16 }) {
+      return h('svg', { width: size, height: size, viewBox: '0 0 36 36', fill: 'none', 'aria-hidden': true },
+        h('rect', { x: 8, y: 4.5, width: 20, height: 27, rx: 5, fill: '#238A6B' }),
+        h('rect', { x: 11.5, y: 8, width: 13, height: 13, rx: 1.8, fill: '#0C2D24' }),
+        h('rect', { x: 14.6, y: 11.5, width: 2.4, height: 2.6, rx: 0.7, fill: '#8CF4BD' }),
+        h('rect', { x: 19, y: 11.5, width: 2.4, height: 2.6, rx: 0.7, fill: '#8CF4BD' }),
+        h('path', { d: 'M14.4 17.4c1.9 1.9 5.3 1.9 7.2 0', stroke: '#8CF4BD', strokeWidth: 1.4, strokeLinecap: 'round' }),
+        h('rect', { x: 15.3, y: 23.4, width: 5.4, height: 2.4, rx: 1.2, fill: '#58D69D' }),
+        h('path', { d: 'M13 4.5h10', stroke: '#91F5C2', strokeOpacity: 0.55, strokeWidth: 1.2, strokeLinecap: 'round' }))
+    }
+
+    function fmt(value) {
+      if (!value) return '—'
+      const date = new Date(value)
+      if (Number.isNaN(date.getTime())) return String(value)
+      return date.toLocaleString()
+    }
+
+    function UpdateControl({ t, lastUpdate }) {
+      const [phase, setPhase] = React.useState('idle')
+      const [info, setInfo] = React.useState(null)
+      const [message, setMessage] = React.useState('')
+      const alive = React.useRef(true)
+      const timers = React.useRef([])
+      React.useEffect(() => {
+        alive.current = true
+        return () => {
+          alive.current = false
+          for (const timer of timers.current) clearTimeout(timer)
+          timers.current = []
+        }
+      }, [])
+      const wait = ms => new Promise(resolve => { timers.current.push(setTimeout(resolve, ms)) })
+      const fetchTimed = (url, options = {}, timeoutMs = 20000) => {
+        const signal = typeof AbortSignal !== 'undefined' && typeof AbortSignal.timeout === 'function' ? AbortSignal.timeout(timeoutMs) : undefined
+        return fetch(url, signal ? { ...options, signal } : options)
+      }
+      const reasonText = payload => {
+        const key = `update.reason.${payload?.reasonCode || 'unknown'}`
+        const translated = t(key)
+        return translated === key ? t('update.reason.unknown') : translated
+      }
+      const check = async () => {
+        setPhase('checking')
+        setMessage('')
+        try {
+          const response = await fetchTimed('ai-passport/update-check', { headers: { accept: 'application/json' }, cache: 'no-store' }, 30000)
+          const payload = await response.json().catch(() => null)
+          if (!alive.current) return
+          if (!response.ok || !payload || payload.ok !== true) throw new Error(payload?.error || `HTTP ${response.status}`)
+          setInfo(payload)
+          if (!payload.hasUpdate) setPhase('latest')
+          else if (!payload.canUpdate) setPhase('blocked')
+          else setPhase('available')
+        } catch (error) {
+          if (!alive.current) return
+          setPhase('error')
+          setMessage(String(error?.message || error))
+        }
+      }
+      const isInstalled = async target => {
+        try {
+          const response = await fetchTimed('ai-passport/status', { headers: { accept: 'application/json' }, cache: 'no-store' }, 5000)
+          const payload = await response.json().catch(() => null)
+          return response.ok && payload?.ok === true && payload.pluginVersion === target
+        } catch { return false }
+      }
+      const waitForInstalled = async target => {
+        const deadline = Date.now() + 300000
+        while (alive.current && Date.now() < deadline) {
+          await wait(1500)
+          if (!alive.current) return false
+          if (await isInstalled(target)) return true
+        }
+        return false
+      }
+      const finish = () => {
+        if (!alive.current) return
+        setPhase('installed')
+        timers.current.push(setTimeout(() => { if (alive.current) window.location.reload() }, 900))
+      }
+      const update = async () => {
+        const target = info?.latest
+        if (!target) return
+        setPhase('updating')
+        setMessage('')
+        let response = null
+        let result = null
+        let transportError = null
+        try {
+          response = await fetchTimed('ai-passport/update', {
+            method: 'POST',
+            headers: { 'content-type': 'application/json', accept: 'application/json' },
+            body: JSON.stringify({ version: target }),
+          }, 300000)
+          result = await response.json().catch(() => null)
+        } catch (error) { transportError = error }
+        if (!alive.current) return
+        if (result && result.ok === false) {
+          if (await isInstalled(target)) { finish(); return }
+          if (!alive.current) return
+          setPhase('error')
+          setMessage(String(result.error || result.message || t('update.failed')))
+          return
+        }
+        if (!response || !response.ok || !result || result.ok !== true) {
+          // Replacing this plugin can drop its own HTTP response. Verify the installed version instead of assuming failure.
+          setMessage(t('update.networkRetry'))
+          const installed = await waitForInstalled(target)
+          if (!alive.current) return
+          if (installed) { finish(); return }
+          setPhase('error')
+          setMessage(transportError ? String(transportError.message || transportError) : (result?.error || `HTTP ${response?.status || '?'}`))
+          return
+        }
+        if (result.upToDate) { setPhase('latest'); return }
+        if (result.restartRequired) { setPhase('restart'); return }
+        const installed = await waitForInstalled(target)
+        if (!alive.current) return
+        if (installed) finish()
+        else { setPhase('error'); setMessage(t('update.verifyFailed')) }
+      }
+      const busy = phase === 'checking' || phase === 'updating' || phase === 'installed'
+      const onClick = () => {
+        if (phase === 'available') void update()
+        else if (!busy) void check()
+      }
+      const ariaLabel = phase === 'available' ? t('update.updateTo').replace('{version}', info?.latest || '') : t('update.check')
+      let buttonText = `v${clientVersion}`
+      let icon = '↻'
+      if (phase === 'available') { buttonText = `v${clientVersion} → v${info?.latest || '?'}`; icon = '↓' }
+      else if (phase === 'checking') icon = '…'
+      else if (phase === 'updating' || phase === 'installed') icon = '…'
+      else if (phase === 'latest') icon = '✓'
+      else if (phase === 'blocked' || phase === 'restart' || phase === 'error') icon = '↻'
+      let status = ''
+      let tone = ''
+      if (phase === 'available') status = ''
+      else if (phase === 'latest') status = t('update.latest')
+      else if (phase === 'blocked') { status = reasonText(info || {}); tone = 'warn' }
+      else if (phase === 'checking') { status = t('update.checking'); tone = 'info' }
+      else if (phase === 'updating') { status = message || t('update.updatingHint'); tone = 'info' }
+      else if (phase === 'installed') status = t('update.installed').replace('{version}', info?.latest || '')
+      else if (phase === 'restart') { status = t('update.restartRequired').replace('{version}', info?.latest || ''); tone = 'info' }
+      else if (phase === 'error') { status = t('update.failedShort').replace('{message}', message || t('update.failed')); tone = 'error' }
+      // The HMR reload replaces this component, so a finished update must be
+      // recognized from the Host's persisted status rather than local state.
+      if (phase === 'idle' && lastUpdate) {
+        if (lastUpdate.phase === 'updated' && lastUpdate.to === clientVersion) {
+          status = t('update.lastUpdated').replace('{from}', lastUpdate.from || '?').replace('{to}', lastUpdate.to)
+          tone = 'info'
+        } else if (lastUpdate.phase === 'failed' && lastUpdate.from === clientVersion) {
+          status = t('update.lastFailed').replace('{to}', lastUpdate.to || '?').replace('{message}', lastUpdate.message || t('update.failed'))
+          tone = 'warn'
+        } else if ((lastUpdate.phase === 'updating' || lastUpdate.phase === 'restart-required') && lastUpdate.from === clientVersion) {
+          status = t('update.lastIncomplete').replace('{to}', lastUpdate.to || '?')
+          tone = 'warn'
+        }
+      }
+      if (phase === 'blocked' && info?.detail) status += ` (${info.detail})`
+      return h('div', { className: 'ch-update' },
+        h('button', {
+          type: 'button',
+          className: 'ch-version ch-version-button' + (phase === 'available' ? ' available' : ''),
+          disabled: busy,
+          onClick,
+          title: ariaLabel,
+          'aria-label': ariaLabel,
+          'data-ai-passport-update': phase,
+        }, h('span', null, buttonText), h('span', { className: 'ch-version-icon', 'aria-hidden': 'true' }, icon)),
+        status && h('span', { className: `ch-update-status ${tone}`, role: tone === 'error' ? 'alert' : 'status' }, status))
+    }
+
+    function AiPassportPage(props) {
+      const t = props.t
+      const [info, setInfo] = React.useState(null)
+      const [busy, setBusy] = React.useState('')
+      const [error, setError] = React.useState('')
+      const [notice, setNotice] = React.useState('')
+      const [notifications, setNotifications] = React.useState([])
+      const [unread, setUnread] = React.useState(0)
+      const [endpoint, setEndpoint] = React.useState('')
+      const [companyId, setCompanyId] = React.useState('')
+      const [roleTitle, setRoleTitle] = React.useState('')
+      const [generatedCode, setGeneratedCode] = React.useState(null)
+      const [enrollmentCode, setEnrollmentCode] = React.useState('')
+      const [deviceId, setDeviceId] = React.useState('')
+      const [deviceName, setDeviceName] = React.useState('')
+      const [copied, setCopied] = React.useState('')
+      const [confirmClear, setConfirmClear] = React.useState(false)
+
+      async function send(payload) {
+        const response = await fetch('ai-passport/action', {
+          method: 'POST', headers: { 'content-type': 'application/json', accept: 'application/json' }, body: JSON.stringify(payload),
+        })
+        const data = await response.json().catch(() => null)
+        if (!response.ok || !data?.ok) throw new Error(data?.error || `HTTP ${response.status}`)
+        return data
+      }
+
+      async function getStatus() {
+        const response = await fetch('ai-passport/status', { headers: { accept: 'application/json' }, cache: 'no-store' })
+        const data = await response.json().catch(() => null)
+        if (!response.ok || !data?.ok) throw new Error(data?.error || `HTTP ${response.status}`)
+        return data
+      }
+
+      async function loadNotifications(silent = false) {
+        try {
+          const data = await send({ action: 'notifications' })
+          setNotifications(data.notifications || [])
+          setUnread(data.unread || 0)
+        } catch (e) {
+          setNotifications([])
+          setUnread(0)
+          setError(String(e?.message || e))
+        }
+      }
+
+      async function loadStatus(initial = false) {
+        setError('')
+        try {
+          const payload = await getStatus()
+          setInfo(payload)
+          if (initial) {
+            setEndpoint(payload.defaultEndpoint || '')
+            setCompanyId(payload.companyAdmins?.[0]?.id || '')
+            setDeviceId(payload.ports?.[0]?.deviceIdHint || '')
+            setDeviceName('我的 AI 工牌')
+          }
+          if (payload.binding) await loadNotifications(true)
+        } catch (e) { setError(String(e?.message || e)) }
+      }
+      React.useEffect(() => { void loadStatus(true) }, [])
+
+      async function refreshNow() {
+        if (busy) return
+        setBusy('refresh'); setError(''); setNotice('')
+        try {
+          const payload = await getStatus()
+          setInfo(payload)
+          if (payload.binding) await loadNotifications(true)
+        } catch (e) { setError(String(e?.message || e)) } finally { setBusy('') }
+      }
+
+      async function copyText(text, key) {
+        try {
+          await navigator.clipboard.writeText(text)
+          setCopied(key); setError('')
+        } catch { setError('复制失败，请手动选择文本复制。') }
+      }
+
+      async function generateCode(event) {
+        event?.preventDefault?.()
+        if (busy || !companyId) return
+        setBusy('generate'); setError(''); setNotice('')
+        try {
+          const payload = await send({ action: 'create-enrollment-code', companyId, title: roleTitle, expiresInSec: 86400 })
+          setGeneratedCode(payload)
+          setEnrollmentCode(payload.code)
+          setNotice(t('bind.generated'))
+        } catch (e) { setError(String(e?.message || e)) } finally { setBusy('') }
+      }
+
+      async function startEnrollment(event) {
+        event?.preventDefault?.()
+        if (busy || !endpoint.trim() || !enrollmentCode.trim() || !deviceId.trim()) return
+        setBusy('start'); setError(''); setNotice('')
+        try {
+          const payload = await send({ action: 'start-enrollment', endpoint: endpoint.trim(), code: enrollmentCode.trim(), deviceId: deviceId.trim(), deviceName: deviceName.trim() || 'AI Passport' })
+          setInfo({ ...info, pending: payload.pending, binding: info?.binding || null })
+          setNotice(t('bind.started'))
+        } catch (e) { setError(String(e?.message || e)) } finally { setBusy('') }
+      }
+
+      async function cancelPending() {
+        if (busy) return
+        setBusy('cancel'); setError(''); setNotice('')
+        try {
+          await send({ action: 'cancel-enrollment' })
+          setInfo(await getStatus())
+        } catch (e) { setError(String(e?.message || e)) } finally { setBusy('') }
+      }
+
+      async function clearBinding() {
+        if (busy) return
+        setBusy('clear'); setError(''); setNotice('')
+        try {
+          await send({ action: 'clear-binding' })
+          setInfo(await getStatus())
+          setNotifications([]); setUnread(0); setGeneratedCode(null); setEnrollmentCode('')
+          setConfirmClear(false); setNotice(t('bind.cleared'))
+        } catch (e) { setError(String(e?.message || e)) } finally { setBusy('') }
+      }
+
+      async function fetchNotifications() {
+        if (busy) return
+        setBusy('notifications'); setError('')
+        try { await loadNotifications(false) } finally { setBusy('') }
+      }
+
+      async function acknowledge(id) {
+        if (busy) return
+        setBusy(`ack:${id}`); setError('')
+        try {
+          await send({ action: 'ack-notification', id })
+          await loadNotifications(true)
+        } catch (e) { setError(String(e?.message || e)) } finally { setBusy('') }
+      }
+
+      const pending = info?.pending || null
+      const pendingUrl = pending?.verificationUrl || ''
+      React.useEffect(() => {
+        if (!pendingUrl) return
+        let stopped = false
+        let timer = null
+        const tick = async () => {
+          try {
+            const payload = await send({ action: 'poll-enrollment' })
+            if (stopped) return
+            if (payload.status === 'approved') {
+              setError(''); setNotice(t('bind.approved')); setEnrollmentCode(''); setGeneratedCode(null)
+              const fresh = await getStatus()
+              if (stopped) return
+              setInfo(fresh)
+              await loadNotifications(true)
+              return
+            }
+            if (payload.status === 'expired' || payload.status === 'idle') {
+              const fresh = await getStatus()
+              if (stopped) return
+              setInfo(fresh); setError(t('bind.expired'))
+              return
+            }
+            timer = setTimeout(tick, 1500)
+          } catch (e) {
+            if (!stopped) { setError(String(e?.message || e)); timer = setTimeout(tick, 3000) }
+          }
+        }
+        timer = setTimeout(tick, 1200)
+        return () => { stopped = true; clearTimeout(timer) }
+      }, [pendingUrl])
+
+      const ports = info?.ports || []
+      const companyAdmins = info?.companyAdmins || []
+      const binding = info?.binding || null
+
+      const header = h('header', { className: 'ch-head' },
+        h('span', { className: 'ch-badge', 'aria-hidden': true }, h(PassportIcon, { size: 28 })),
+        h('div', { className: 'ch-title' }, h('h1', null, t('title')), h('p', null, t('subtitle'))),
+        h('div', { className: 'ch-head-tools' }, h(UpdateControl, { t, lastUpdate: info?.update })))
+
+      const deviceCard = h('section', { className: 'ch-card' },
+        h('h2', { style: { margin: '0 0 9px', fontSize: '18px' } }, t('device.title')),
+        ports.length > 0
+          ? h(React.Fragment, null,
+            h('div', { className: 'ch-sub' }, t('device.found')),
+            h('div', { className: 'ch-actions', style: { marginTop: '7px' } }, ports.map(port =>
+              h('span', { key: port.path, className: 'ch-chip' }, h('code', null, port.path)))),
+            h('div', { className: 'ch-sub', style: { marginTop: '8px' } }, t('device.idHint').replace('{id}', ports[0].deviceIdHint || '—')))
+          : h('div', { className: 'ch-sub' }, t('device.none')),
+        h('div', { className: 'ch-sub', style: { marginTop: '7px' } }, t('device.hint')),
+        h('div', { className: 'ch-warn', role: 'note', style: { marginTop: '11px', marginBottom: 0 } }, t('device.usbOnly')))
+
+      const wifiCard = h('section', { className: 'ch-card' },
+        h('h2', { style: { margin: '0 0 5px', fontSize: '18px' } }, t('wifi.title')),
+        h('p', { className: 'ch-sub', style: { margin: '0 0 9px' } }, t('wifi.intro')),
+        h('ol', { className: 'ch-steps' },
+          h('li', null, t('wifi.step1')), h('li', null, t('wifi.step2')), h('li', null, t('wifi.step3'))),
+        h('div', { className: 'ch-actions' },
+          h('a', { className: 'ch-btn', href: info?.guideUrl, target: '_blank', rel: 'noopener noreferrer' }, t('wifi.guide')),
+          h('button', { type: 'button', className: 'ch-btn ghost', onClick: () => copyText(info?.miniProgramUrl || '', 'mini') }, copied === 'mini' ? t('wifi.copied') : t('wifi.miniProgram'))),
+        h('p', { className: 'ch-sub', style: { margin: '9px 0 0' } }, t('wifi.note')))
+
+      const enrollForm = h('section', { className: 'ch-card' },
+        h('h2', { style: { margin: '0 0 5px', fontSize: '18px' } }, t('bind.title')),
+        h('p', { className: 'ch-sub', style: { margin: '0 0 13px' } }, t('bind.intro')),
+        companyAdmins.length > 0
+          ? h('form', { className: 'ch-form', onSubmit: generateCode, style: { marginBottom: '16px', paddingBottom: '16px', borderBottom: '1px solid var(--dsw-alias-border-l1)' } },
+            h('label', null, t('bind.company'), h('select', { className: 'ch-input', value: companyId, onChange: e => setCompanyId(e.target.value), disabled: !!busy },
+              companyAdmins.map(company => h('option', { key: company.id, value: company.id }, company.label)))),
+            h('label', null, t('bind.role'), h('input', { className: 'ch-input', value: roleTitle, maxLength: 100, placeholder: t('bind.rolePh'), onChange: e => setRoleTitle(e.target.value), disabled: !!busy })),
+            h('div', { className: 'ch-actions' }, h('button', { type: 'submit', className: 'ch-btn primary', disabled: !!busy }, busy === 'generate' ? t('bind.generating') : t('bind.generate'))))
+          : h('div', { className: 'ch-warn', role: 'note' }, t('bind.noCompany')),
+        generatedCode && h('div', { className: 'ch-notice', role: 'status', style: { marginBottom: '13px' } },
+          h('div', null, t('bind.codeOnce')),
+          h('div', { className: 'ch-actions', style: { marginTop: '7px' } },
+            h('code', { className: 'ch-code', style: { fontSize: '16px', letterSpacing: '.06em', whiteSpace: 'normal', overflowWrap: 'anywhere' } }, generatedCode.code),
+            h('button', { type: 'button', className: 'ch-btn ghost', onClick: () => copyText(generatedCode.code, 'code') }, copied === 'code' ? t('wifi.copied') : t('bind.copyCode'))),
+          h('div', { className: 'ch-sub', style: { marginTop: '5px' } }, t('bind.expires').replace('{time}', fmt(generatedCode.expiresAt)))),
+        h('form', { className: 'ch-form', onSubmit: startEnrollment },
+          h('label', null, t('bind.endpoint'), h('input', { className: 'ch-input', type: 'url', required: true, value: endpoint, onChange: e => setEndpoint(e.target.value), disabled: !!busy })),
+          h('label', null, t('bind.code'), h('input', { className: 'ch-input', required: true, autoComplete: 'off', value: enrollmentCode, placeholder: t('bind.codePh'), onChange: e => setEnrollmentCode(e.target.value), disabled: !!busy })),
+          h('label', null, t('bind.deviceId'), h('input', { className: 'ch-input', required: true, value: deviceId, placeholder: 'ai-passport-…', onChange: e => setDeviceId(e.target.value), disabled: !!busy })),
+          h('label', null, t('bind.deviceName'), h('input', { className: 'ch-input', required: true, maxLength: 80, value: deviceName, placeholder: t('bind.deviceNamePh'), onChange: e => setDeviceName(e.target.value), disabled: !!busy })),
+          h('div', { className: 'ch-actions' }, h('button', { type: 'submit', className: 'ch-btn primary', disabled: !!busy || !endpoint.trim() || !enrollmentCode.trim() || !deviceId.trim() }, busy === 'start' ? t('bind.starting') : t('bind.start')))))
+
+      const pendingCard = pending && h('section', { className: 'ch-card' },
+        h('h2', { style: { margin: '0 0 6px', fontSize: '18px' } }, t('bind.pendingTitle')),
+        h('p', { className: 'ch-sub' }, t('bind.pendingHint')),
+        pending.userCode && h('div', { className: 'ch-sub', style: { margin: '8px 0' } }, t('bind.userCode').replace('{code}', pending.userCode)),
+        h('div', { className: 'ch-actions' },
+          h('a', { className: 'ch-btn primary', href: pending.verificationUrl, target: '_blank', rel: 'noopener noreferrer' }, t('bind.openAuth')),
+          h('button', { type: 'button', className: 'ch-btn ghost', disabled: !!busy, onClick: cancelPending }, t('bind.cancel'))),
+        h('div', { className: 'ch-sub', role: 'status', style: { marginTop: '10px' } }, t('bind.waiting')),
+        h('div', { className: 'ch-sub', style: { marginTop: '4px' } }, `${binding?.deviceName || pending.deviceName} · ${pending.deviceId}`))
+
+      const boundCard = h('section', { className: 'ch-card' },
+        h('div', { className: 'ch-actions', style: { justifyContent: 'space-between', marginBottom: '9px' } },
+          h('h2', { style: { margin: 0, fontSize: '18px' } }, t('bind.boundTitle')),
+          h('span', { className: 'ch-badge good' }, t('panel'))),
+        h('dl', { className: 'ch-kv' },
+          h('dt', null, t('bind.person')), h('dd', null, binding?.person?.name || '—'),
+          h('dt', null, t('bind.network')), h('dd', null, binding?.network?.name || '—'),
+          h('dt', null, t('bind.device')), h('dd', null, `${binding?.deviceName || '—'} · ${binding?.deviceId || '—'}`),
+          h('dt', null, t('bind.gateway')), h('dd', null, binding?.endpoint || '—')),
+        h('div', { className: 'ch-sub', style: { marginBottom: '10px' } }, t('bind.clearHint')),
+        confirmClear
+          ? h('div', { className: 'ch-actions' },
+            h('button', { type: 'button', className: 'ch-btn primary', disabled: !!busy, onClick: clearBinding }, t('bind.confirmClear')),
+            h('button', { type: 'button', className: 'ch-btn ghost', disabled: !!busy, onClick: () => setConfirmClear(false) }, t('bind.cancel')))
+          : h('div', { className: 'ch-actions' }, h('button', { type: 'button', className: 'ch-btn ghost', disabled: !!busy, onClick: () => setConfirmClear(true) }, t('bind.clear'))))
+
+      const kindLabel = kind => {
+        const key = `notif.kind.${kind}`
+        const translated = t(key)
+        return translated === key ? t('notif.kind.other') : translated
+      }
+
+      const notificationCards = notifications.map(item => h('article', { key: item.id, className: 'ch-notif' + (item.acked ? '' : ' unread') },
+        h('div', { className: 'ch-context-head' },
+          h('span', { className: 'ch-chip' }, kindLabel(item.kind)),
+          h('span', { className: 'ch-notif-title' }, item.title),
+          item.acked && h('span', { className: 'ch-chip' }, t('notif.acked'))),
+        item.body && h('div', { className: 'ch-context-body', style: { marginTop: '4px' } }, item.body),
+        h('div', { className: 'ch-sub', style: { marginTop: '7px' } }, `${t('notif.created')} ${fmt(item.createdAt)} · ${item.id}`),
+        h('div', { className: 'ch-actions', style: { marginTop: '8px' } },
+          item.acked
+            ? h('span', { className: 'ch-badge good' }, t('notif.acked'))
+            : h('button', { type: 'button', className: 'ch-btn primary', disabled: !!busy, onClick: () => acknowledge(item.id) }, busy === `ack:${item.id}` ? t('notif.acking') : t('notif.ack'))))) 
+
+      const notificationSection = binding && h('section', null,
+        h('div', { className: 'ch-actions', style: { marginBottom: '9px' } },
+          h('h2', { style: { margin: 0, fontSize: '18px' } }, t('notif.title')),
+          h('span', { className: 'ch-chip' }, t('notif.unread').replace('{n}', String(unread))),
+          h('button', { type: 'button', className: 'ch-btn', style: { marginLeft: 'auto' }, disabled: !!busy, onClick: fetchNotifications }, busy === 'notifications' ? t('notif.loading') : t('notif.refresh'))),
+        h('p', { className: 'ch-sub', style: { marginTop: 0 } }, t('notif.intro')),
+        h('div', { className: 'ch-warn', role: 'note' }, t('notif.note')),
+        notificationCards.length === 0 ? h('div', { className: 'ch-card ch-sub' }, t('notif.empty')) : notificationCards)
+
+      return h('div', { className: 'ch-page' },
+        h('style', null, CSS + '\n.ch-steps{margin:8px 0 12px;padding-left:22px;display:grid;gap:5px}.ch-steps li{font-size:13px}.ch-kv{display:grid;grid-template-columns:max-content minmax(0,1fr);gap:6px 14px;margin:11px 0;font-size:13px}.ch-kv dt{color:var(--dsw-alias-label-secondary)}.ch-kv dd{margin:0;overflow-wrap:anywhere}.ch-notif{padding:12px 14px;border:1px solid var(--dsw-alias-border-l1);border-radius:11px;background:var(--dsw-alias-bg-layer-1);margin-bottom:9px}.ch-notif.unread{border-color:color-mix(in srgb,#146ef5 45%,var(--dsw-alias-border-l1))}.ch-notif-title{font-weight:700;overflow-wrap:anywhere}@media (max-width:760px){.ch-kv{grid-template-columns:minmax(0,1fr)}.ch-kv dt{margin-top:5px}}'),
+        h('div', { className: 'ch-inner' },
+          header,
+          error && h('div', { className: 'ch-error', role: 'alert' }, error),
+          notice && h('div', { className: 'ch-notice', role: 'status' }, notice),
+          info?.pluginVersion && info.pluginVersion !== clientVersion && h('div', { className: 'ch-warn', role: 'note' }, t('version.mismatch').replace('{client}', clientVersion).replace('{host}', info.pluginVersion)),
+          !info && h('div', { className: 'ch-sub', role: 'status' }, t('loading')),
+          info && deviceCard,
+          info && wifiCard,
+          info && (pending ? pendingCard : binding ? boundCard : enrollForm),
+          notificationSection))
+    }
+
+    return {
+      inject: ['slots', 'locale'],
+      apply(ctx) {
+        ctx.effect(() => ctx.locale.register(NS, { zh, en }), 'ai-passport: dictionaries')
+        const t = ctx.locale.bind(NS)
+        ctx.effect(() => ctx.slots.inject('sidebar.panellist', () => ctx.slots.register({
+          name: 'sidebar.panellist', id: 'ai-passport', order: 14, locale: NS, label: () => t('panel'),
+        }, PassportIcon)), 'ai-passport: sidebar entry')
+        ctx.effect(() => ctx.slots.inject('main', () => ctx.slots.register({
+          name: 'main', key: 'ai-passport', locale: NS,
+        }, AiPassportPage)), 'ai-passport: main page')
+      },
+    }
+  },
+})

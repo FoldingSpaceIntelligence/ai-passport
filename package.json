@@ -1,0 +1,53 @@
+{
+  "name": "@foldingspaceintelligence/dsh-ai-passport",
+  "version": "0.1.0",
+  "type": "module",
+  "license": "MIT",
+  "description": "DeepSeek Harness companion for AI Passport badges: discover USB devices, guide official Wi-Fi setup, enroll via Context Hub and read badge notifications.",
+  "keywords": [
+    "deepseek-harness",
+    "dsh",
+    "dsh-plugin",
+    "ai-passport",
+    "electronic-badge",
+    "feishu",
+    "context-hub"
+  ],
+  "homepage": "https://github.com/FoldingSpaceIntelligence/ai-passport#readme",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/FoldingSpaceIntelligence/ai-passport.git"
+  },
+  "engines": {
+    "dsh": "^0.3.0-rc.1"
+  },
+  "exports": {
+    ".": "./index.js",
+    "./client": "./client.js",
+    "./locale/*.json": "./locale/*.json",
+    "./icon": "./icon.svg",
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "index.js",
+    "passport.js",
+    "updater.js",
+    "client.js",
+    "cordis.patch.yml",
+    "locale/*.json",
+    "icon.svg",
+    "LICENSE"
+  ],
+  "scripts": {
+    "test": "node --test *.test.js"
+  },
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    },
+    "client": {
+      "platform": "web",
+      "immediately": true
+    }
+  }
+}
