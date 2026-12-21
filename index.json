@@ -26,8 +26,8 @@
         "zh": "AI Passport"
       },
       "description": {
-        "en": "Set the Nil Passport home avatar, name and role from DSH, build and flash a personalized image, provision encrypted BluFi Wi-Fi with CoreBluetooth or use the Web Bluetooth fallback, then bind through Context Hub with Feishu and acknowledge badge notifications.",
-        "zh": "在 DSH 中设置 Nil Passport 首页的头像、名字和岗位，生成并烧录个性化固件；也支持 macOS 面板内加密 BluFi 配网、USB 端口选择、Context Hub 飞书绑定与工牌通知回执。"
+        "en": "Set the Nil Passport home avatar, name and role from DSH, build and flash a personalized image, provision encrypted BluFi Wi-Fi with CoreBluetooth or use the Web Bluetooth fallback, then bind through Context Hub with Feishu so the badge can show Agent approvals and send receipt ACKs.",
+        "zh": "在 DSH 中设置 Nil Passport 首页的头像、名字和岗位，生成并烧录个性化固件；也支持 macOS 面板内加密 BluFi 配网、USB 端口选择、Context Hub 飞书绑定，并让工牌显示 Agent 审批通知和发送收到确认。"
       },
       "icon": "https://cdn.jsdelivr.net/gh/FoldingSpaceIntelligence/ai-passport@main/icon.svg",
       "author": "FoldingSpace Intelligence",
@@ -48,12 +48,12 @@
       },
       "versions": [
         {
-          "version": "0.3.0",
-          "publishTimestamp": 1797819140,
+          "version": "0.4.0",
+          "publishTimestamp": 1797831786,
           "source": {
             "type": "git",
             "url": "https://github.com/FoldingSpaceIntelligence/ai-passport",
-            "commit": "3d56c5f77091d9f487eb01c73c4afdaa8b1a018d"
+            "commit": "11aa90dd6f9049e9a4da65671d0a6f27f7b1782f"
           },
           "engines": {
             "dsh": "^0.3.0-rc.1"
