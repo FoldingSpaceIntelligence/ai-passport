@@ -6,6 +6,7 @@ idf_component_register(
          "nil_backlight.c"
          "nil_blufi_security.c"
          "nil_cloud.c"
+         "nil_inbox.c"
          "nil_json.c"
          "nil_meta.c"
          "nil_nav.c"

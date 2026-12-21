@@ -4,7 +4,7 @@ window.__ModuleLoader__.load({
     const React = require('react')
     const h = React.createElement
     const NS = 'ai-passport'
-    const clientVersion = '0.3.0'
+    const clientVersion = '0.4.0'
 
     const zh = {
       'panel': 'AI Passport',
@@ -51,6 +51,7 @@ window.__ModuleLoader__.load({
       'profile.needIdf': '当前找不到 ESP-IDF export.sh。请先安装 / 激活 ESP-IDF 5.5.3，或在高级设置中填写 export.sh 的绝对路径。',
       'profile.idfHelp': '查看 ESP-IDF 安装说明',
       'profile.needSource': '当前插件安装不包含 Nil Passport 固件源码，无法生成个性化固件。请从完整仓库安装，或配置 firmwareRoot。',
+      'profile.noBinding': '还没有绑定 Context Hub：现在生成的固件不会带 Agent 收件箱令牌。请先完成下方第 3 步绑定，再回来重新生成固件。',
       'profile.saved': '资料已保存。',
       'profile.buildStarted': '正在生成个性化固件，请保持 DSH 打开；首次构建可能需要几分钟。',
       'profile.builtReady': '个性化固件已生成：{size} KB，SHA-256 前缀 {sha}…',
@@ -230,6 +231,7 @@ window.__ModuleLoader__.load({
       'profile.needIdf': 'ESP-IDF export.sh was not found. Install / activate ESP-IDF 5.5.3, or enter its absolute path under Advanced settings.',
       'profile.idfHelp': 'ESP-IDF installation guide',
       'profile.needSource': 'This plugin installation does not include the Nil Passport firmware source, so it cannot build a personalized image. Install from the full repository or configure firmwareRoot.',
+      'profile.noBinding': 'Context Hub is not bound yet: a firmware built now will not include the Agent inbox token. Complete step 3 below, then build again.',
       'profile.saved': 'Profile saved.',
       'profile.buildStarted': 'Building the personalized firmware. Keep DSH open; the first build can take several minutes.',
       'profile.builtReady': 'Personalized firmware built: {size} KB, SHA-256 prefix {sha}…',
@@ -910,6 +912,7 @@ window.__ModuleLoader__.load({
         !sourceOk && h('div', { className: 'ch-warn', role: 'note' }, t('profile.needSource')),
         !idfOk && h('div', { className: 'ch-warn', role: 'note' }, t('profile.needIdf'), ' ',
           h('a', { href: 'https://github.com/FoldingSpaceIntelligence/ai-passport/blob/main/README.md', target: '_blank', rel: 'noopener noreferrer' }, t('profile.idfHelp'))),
+        !info?.binding && h('div', { className: 'ch-warn', role: 'note' }, t('profile.noBinding')),
         error && h('div', { className: 'ch-error', role: 'alert' }, error),
         notice && h('div', { className: 'ch-notice', role: 'status' }, notice),
         (busy === 'build' || busy === 'flash' || buildingNow || flashingNow)

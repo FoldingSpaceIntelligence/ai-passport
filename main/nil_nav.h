@@ -3,12 +3,14 @@
 // Keys:
 //   Card    UP/DOWN play the avatar; long UP cycles the screen brightness; OK
 //           starts or stops recording; long OK opens the recording list; long
-//           DOWN opens Wi-Fi setup when idle (setup requires a restart).
+//           DOWN opens the Agent inbox.
 //   List    UP/DOWN select; OK opens the recording; long OK opens todos.
 //   Todo    UP/DOWN select; OK toggles the check mark; long OK opens the card.
 //   Detail  UP/DOWN select an action; OK runs it; long OK returns to the list.
 //   Reader  UP/DOWN turn the page (OK also turns forward); long OK returns to the detail.
 //   Wi-Fi   long DOWN forgets the saved network; long OK returns to the card.
+//   Inbox   UP/DOWN select; OK opens the notice; long OK returns to the card.
+//   Notice  OK acknowledges receipt; long OK returns to the inbox.
 #pragma once
 
 #include <stdbool.h>
@@ -21,6 +23,8 @@ typedef enum {
     NIL_PAGE_READER,
     NIL_PAGE_NET,
     NIL_PAGE_TODO,
+    NIL_PAGE_INBOX,
+    NIL_PAGE_INBOX_DETAIL,
 } nil_page_t;
 
 typedef enum {
@@ -64,6 +68,11 @@ typedef enum {
     NIL_EFFECT_OPEN_TODO,
     NIL_EFFECT_TODO_MOVED,
     NIL_EFFECT_TODO_CHECK,
+    NIL_EFFECT_OPEN_INBOX,
+    NIL_EFFECT_INBOX_MOVED,
+    NIL_EFFECT_OPEN_INBOX_ITEM,
+    NIL_EFFECT_INBOX_ACK,
+    NIL_EFFECT_CLOSE_INBOX_ITEM,
 } nil_effect_t;
 
 typedef struct {
@@ -72,6 +81,8 @@ typedef struct {
     uint16_t index;      // selected recording
     uint16_t todo_count;
     uint16_t todo_index;
+    uint16_t inbox_count;
+    uint16_t inbox_index;
     uint8_t action;      // selected detail action (nil_action_t)
     bool recording;
 } nil_nav_t;
@@ -82,6 +93,7 @@ nil_effect_t nil_nav_key(nil_nav_t *n, nil_key_t key);
 // Update the number of recordings (after a scan or delete) and keep the selection valid.
 void nil_nav_set_count(nil_nav_t *n, uint16_t count);
 void nil_nav_set_todo_count(nil_nav_t *n, uint16_t count);
+void nil_nav_set_inbox_count(nil_nav_t *n, uint16_t count);
 
 // The open clip was deleted: return to the list with the selection kept in range.
 void nil_nav_clip_deleted(nil_nav_t *n, uint16_t new_count);

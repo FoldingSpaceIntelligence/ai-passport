@@ -74,10 +74,13 @@ need a local ESP-IDF 5.5.3 environment. Flashing from `0x0` may reset the badge'
 local Wi-Fi, brightness, and other NVS settings; the recording `storage`
 partition is outside the merged image.
 
-Wi-Fi credentials and device tokens are still delivered through Bluetooth
-provisioning and Context Hub, not over USB. Direct firmware token delivery,
-approval responses, and voice feedback remain later work. See the plugin
-metadata in [`package.json`](/package.json), [`passport.js`](/passport.js),
+When a Context Hub binding exists, the personalization build also writes the
+gateway URL and passport token into the isolated build's ignored
+`main/nil_secrets.h`. The firmware can then show the newest approvals and todos
+on the badge and send the existing idempotent receipt ACK. The ACK is only
+"received"; approval and rejection actions, direct USB token delivery, and
+voice feedback remain later work. See the plugin metadata in
+[`package.json`](/package.json), [`passport.js`](/passport.js),
 [`personalization.js`](/personalization.js), and [`client.js`](/client.js). Run
 the plugin tests with `node --test *.test.js`.
 

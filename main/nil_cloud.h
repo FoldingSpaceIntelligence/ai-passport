@@ -14,6 +14,7 @@
 #pragma once
 
 #include "esp_err.h"
+#include "nil_inbox.h"
 #include <stdbool.h>
 #include <stdint.h>
 
@@ -33,3 +34,11 @@ void nil_cloud_time_synced(void);
 void nil_cloud_activity(uint16_t *id, uint8_t *stage);
 // True when uploads are off until the next boot (no device token, or the server rejected it).
 bool nil_cloud_blocked(void);
+
+// Agent Context Hub inbox. The endpoint/token are written into the ignored
+// nil_secrets.h by the DSH personalization builder; an empty token disables
+// the feature. None of these calls log or return the bearer token.
+bool nil_cloud_inbox_enabled(void);
+void nil_cloud_inbox_snapshot(nil_inbox_t *out);
+void nil_cloud_inbox_refresh(void);
+bool nil_cloud_inbox_ack(const char *id);

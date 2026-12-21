@@ -327,6 +327,15 @@ export function createAiPassport({
     return { binding: null, pending: null }
   }
 
+  // Host-internal bridge for the personalization builder. The device bearer is
+  // never placed in status or an HTTP response; startBuild writes it only into
+  // the ignored, temporary firmware header used for that build.
+  function hubDeviceConfig() {
+    const binding = readState(stateFile).binding
+    if (!publicBinding(binding)) return null
+    return { endpoint: binding.endpoint, deviceToken: binding.deviceToken }
+  }
+
   async function listNotifications() {
     const state = readState(stateFile)
     const binding = state.binding
@@ -354,6 +363,6 @@ export function createAiPassport({
   return {
     stateFile, companyFile,
     status, companyAdmins, createEnrollmentCode, beginEnrollment, pollEnrollment,
-    cancelPending, clearBinding, listNotifications, ackNotification,
+    cancelPending, clearBinding, hubDeviceConfig, listNotifications, ackNotification,
   }
 }

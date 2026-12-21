@@ -16,8 +16,15 @@ static void test_card(void) {
     assert(nil_nav_key(&n, NIL_KEY_UP_LONG) == NIL_EFFECT_BRIGHTNESS);
     assert(n.page == NIL_PAGE_CARD);
 
-    // Wi-Fi setup is no longer opened from the card.
-    assert(nil_nav_key(&n, NIL_KEY_DOWN_LONG) == NIL_EFFECT_NONE && n.page == NIL_PAGE_CARD);
+    // Long DOWN on the card opens the Agent inbox; long OK returns.
+    assert(nil_nav_key(&n, NIL_KEY_DOWN_LONG) == NIL_EFFECT_OPEN_INBOX && n.page == NIL_PAGE_INBOX);
+    n.inbox_count = 2;
+    assert(nil_nav_key(&n, NIL_KEY_DOWN) == NIL_EFFECT_INBOX_MOVED && n.inbox_index == 1);
+    assert(nil_nav_key(&n, NIL_KEY_UP) == NIL_EFFECT_INBOX_MOVED && n.inbox_index == 0);
+    assert(nil_nav_key(&n, NIL_KEY_OK) == NIL_EFFECT_OPEN_INBOX_ITEM && n.page == NIL_PAGE_INBOX_DETAIL);
+    assert(nil_nav_key(&n, NIL_KEY_OK) == NIL_EFFECT_INBOX_ACK);
+    assert(nil_nav_key(&n, NIL_KEY_OK_LONG) == NIL_EFFECT_CLOSE_INBOX_ITEM && n.page == NIL_PAGE_INBOX);
+    assert(nil_nav_key(&n, NIL_KEY_OK_LONG) == NIL_EFFECT_SHOW_CARD && n.page == NIL_PAGE_CARD);
     assert(nil_nav_key(&n, NIL_KEY_OK_LONG) == NIL_EFFECT_SHOW_LIST && n.page == NIL_PAGE_LIST);
     // Wi-Fi setup: long DOWN on the recording list opens it, long DOWN inside forgets, long OK returns.
     assert(nil_nav_key(&n, NIL_KEY_DOWN_LONG) == NIL_EFFECT_OPEN_NET && n.page == NIL_PAGE_NET);
@@ -33,7 +40,8 @@ static void test_recording_navigation(void) {
     nil_nav_t n;
     nil_nav_init(&n);
     n.recording = true;
-    assert(nil_nav_key(&n, NIL_KEY_DOWN_LONG) == NIL_EFFECT_NONE && n.page == NIL_PAGE_CARD);
+    assert(nil_nav_key(&n, NIL_KEY_DOWN_LONG) == NIL_EFFECT_OPEN_INBOX && n.page == NIL_PAGE_INBOX);
+    assert(nil_nav_key(&n, NIL_KEY_OK_LONG) == NIL_EFFECT_SHOW_CARD && n.page == NIL_PAGE_CARD);
     assert(nil_nav_key(&n, NIL_KEY_OK_LONG) == NIL_EFFECT_SHOW_LIST && n.page == NIL_PAGE_LIST);
     // The pinned status row contributes no selectable recording.
     assert(nil_nav_key(&n, NIL_KEY_OK) == NIL_EFFECT_NONE && n.page == NIL_PAGE_LIST);
@@ -50,6 +58,23 @@ static void test_recording_navigation(void) {
     assert(nil_nav_key(&n, NIL_KEY_OK_LONG) == NIL_EFFECT_SHOW_CARD && n.page == NIL_PAGE_CARD);
     assert(n.recording);
     assert(nil_nav_key(&n, NIL_KEY_OK) == NIL_EFFECT_RECORD_TOGGLE);
+}
+
+static void test_inbox_count_clamp(void) {
+    nil_nav_t n;
+    nil_nav_init(&n);
+    nil_nav_key(&n, NIL_KEY_DOWN_LONG);
+    nil_nav_set_inbox_count(&n, 3);
+    nil_nav_key(&n, NIL_KEY_DOWN);
+    nil_nav_key(&n, NIL_KEY_DOWN);
+    assert(n.inbox_index == 2);
+    nil_nav_key(&n, NIL_KEY_OK);
+    assert(n.page == NIL_PAGE_INBOX_DETAIL);
+    nil_nav_set_inbox_count(&n, 1);
+    assert(n.inbox_index == 0 && n.page == NIL_PAGE_INBOX_DETAIL);
+    nil_nav_set_inbox_count(&n, 0);
+    assert(n.inbox_index == 0 && n.page == NIL_PAGE_INBOX);
+    assert(nil_nav_key(&n, NIL_KEY_OK) == NIL_EFFECT_NONE);
 }
 
 static void test_list_and_detail(void) {
@@ -173,6 +198,7 @@ int main(void) {
     test_list_and_detail();
     test_list_window();
     test_todos();
+    test_inbox_count_clamp();
     test_seek();
     puts("test_nil_nav: PASS");
     return 0;

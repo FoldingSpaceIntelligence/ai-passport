@@ -5,6 +5,7 @@
 #include "nil_avatar_clip.h"
 #include "nil_cloud.h"
 #include "nil_fonts.h"
+#include "nil_inbox.h"
 #include "nil_meta.h"
 #include "nil_net.h"
 #include "nil_text.h"
@@ -68,6 +69,7 @@ static bool font_covers_text(const lv_font_t *font, const char *text) {
 #define ACTION_Y    132
 #define ACTION_STEP 26
 #define TODO_ROW_H  55
+#define INBOX_ROW_H 51
 
 static const char *const ACTION_LABELS[NIL_ACTION_COUNT] = {
     "播放", "倒退 15 秒", "快进 15 秒", "纪要", "转写", "删除这条录音",
@@ -90,6 +92,9 @@ static const char *const TOAST_TEXT[] = {
     [NIL_TOAST_NET_DONE] = "配网成功，正在返回",
     [NIL_TOAST_TODO_SAVE_FAILED] = "保存失败",
     [NIL_TOAST_NO_LOCAL_AUDIO] = "本机无音频",
+    [NIL_TOAST_INBOX_ACK_SENT] = "正在确认收到…",
+    [NIL_TOAST_INBOX_ALREADY] = "这条通知已确认",
+    [NIL_TOAST_INBOX_BUSY] = "正在确认上一条",
 };
 
 static uint8_t s_avatar_buf[NIL_AVATAR_FRAME_BYTES] __attribute__((aligned(4)));
@@ -103,6 +108,7 @@ static uint16_t s_shown_clip, s_shown_frame;
 static lv_obj_t *s_scr;
 static lv_obj_t *s_card, *s_list, *s_detail, *s_reader, *s_net;
 static lv_obj_t *s_avatar_img, *s_dot, *s_toast, *s_page_toast, *s_battery;
+static lv_obj_t *s_card_inbox;
 static lv_obj_t *s_wifi, *s_wifi_slash;
 static lv_obj_t *s_wifi_arc[7];
 static lv_obj_t *s_list_empty;
@@ -114,6 +120,9 @@ static lv_obj_t *s_net_state, *s_net_ssid, *s_net_ip;
 static lv_obj_t *s_todo, *s_todo_empty, *s_todo_position;
 static lv_obj_t *s_todo_rows[NIL_TODO_ROWS], *s_todo_labels[NIL_TODO_ROWS];
 static lv_obj_t *s_todo_checks[NIL_TODO_ROWS];
+static lv_obj_t *s_inbox, *s_inbox_detail, *s_inbox_empty, *s_inbox_position;
+static lv_obj_t *s_inbox_rows[LIST_ROWS], *s_inbox_title[LIST_ROWS], *s_inbox_meta[LIST_ROWS];
+static lv_obj_t *s_notice_kind, *s_notice_title, *s_notice_body, *s_notice_time, *s_notice_action;
 
 static nil_page_t s_page = NIL_PAGE_CARD;
 static bool s_recording;
@@ -217,6 +226,9 @@ static void build_card(void) {
     lv_obj_align(s_toast, LV_ALIGN_TOP_MID, 0, 276);
     lv_obj_add_flag(s_toast, LV_OBJ_FLAG_HIDDEN);
 
+    s_card_inbox = text(s_card, &nil_font_12, COLOR_MID, "长按下：Agent 收件箱");
+    lv_obj_align(s_card_inbox, LV_ALIGN_BOTTOM_MID, 0, -3);
+
     s_dot = box(s_card, 114, 320 - 14 - 12, 12, 12, COLOR_RECORD);
     lv_obj_set_style_shadow_color(s_dot, lv_color_hex(COLOR_RECORD), 0);
     lv_obj_set_style_shadow_spread(s_dot, 3, 0);
@@ -288,6 +300,62 @@ static void build_todos(void) {
     lv_obj_align(s_todo_empty, LV_ALIGN_TOP_MID, 0, 120);
     lv_obj_t *hint = text(s_todo, &nil_font_12, COLOR_MID, "短按确定键勾选 长按切换页面");
     lv_obj_align(hint, LV_ALIGN_BOTTOM_MID, 0, -8);
+}
+
+// ---------------------------------------------------------------- Agent inbox
+static const char *inbox_kind_text(const nil_inbox_item_t *item) {
+    if (!item) return "通知";
+    if (item->kind == NIL_INBOX_KIND_APPROVAL) return "审批";
+    if (item->kind == NIL_INBOX_KIND_TODO) return "待办";
+    return "通知";
+}
+
+// Rows live only while an inbox page is open, leaving their RAM for Wi-Fi and
+// the TLS request. The inbox itself stays in the small cloud-side snapshot.
+static void build_inbox(void) {
+    s_inbox = page();
+    header(s_inbox, "Agent 收件箱", "", &s_inbox_position);
+    for (int i = 0; i < LIST_ROWS; i++) {
+        lv_obj_t *row = box(s_inbox, 0, HEAD_H + 7 + i * INBOX_ROW_H, 240, INBOX_ROW_H, COLOR_BG);
+        lv_obj_set_style_border_side(row, LV_BORDER_SIDE_LEFT, 0);
+        lv_obj_set_style_border_width(row, 3, 0);
+        s_inbox_title[i] = text(row, &nil_font_16, COLOR_NEON, "");
+        lv_obj_set_pos(s_inbox_title[i], 16, 3);
+        lv_obj_set_size(s_inbox_title[i], 208, 24);
+        lv_label_set_long_mode(s_inbox_title[i], LV_LABEL_LONG_DOT);
+        s_inbox_meta[i] = text(row, &nil_font_12, COLOR_MID, "");
+        lv_obj_set_pos(s_inbox_meta[i], 16, 29);
+        s_inbox_rows[i] = row;
+    }
+    s_inbox_empty = text(s_inbox, &nil_font_16, COLOR_MID, "");
+    lv_obj_set_style_text_align(s_inbox_empty, LV_TEXT_ALIGN_CENTER, 0);
+    lv_obj_set_width(s_inbox_empty, 208);
+    lv_label_set_long_mode(s_inbox_empty, LV_LABEL_LONG_WRAP);
+    lv_obj_align(s_inbox_empty, LV_ALIGN_TOP_MID, 0, 118);
+    lv_obj_t *hint = text(s_inbox, &nil_font_12, COLOR_MID, "上下选择 短按确定打开 长按确定回首页");
+    lv_obj_align(hint, LV_ALIGN_BOTTOM_MID, 0, -8);
+}
+
+static void build_inbox_detail(void) {
+    s_inbox_detail = page();
+    header(s_inbox_detail, "Agent 通知", NULL, NULL);
+    s_notice_kind = text(s_inbox_detail, &nil_font_12, COLOR_MID, "");
+    lv_obj_set_pos(s_notice_kind, 16, 50);
+    s_notice_title = text(s_inbox_detail, &nil_font_24, COLOR_NEON, "");
+    lv_obj_set_pos(s_notice_title, 16, 71);
+    lv_obj_set_size(s_notice_title, 208, 56);
+    lv_label_set_long_mode(s_notice_title, LV_LABEL_LONG_DOT);
+    lv_obj_set_style_text_line_space(s_notice_title, 2, 0);
+    s_notice_time = text(s_inbox_detail, &nil_font_12, COLOR_MID, "");
+    lv_obj_set_pos(s_notice_time, 16, 130);
+    box(s_inbox_detail, 16, 150, 208, 1, COLOR_DIM);
+    s_notice_body = text(s_inbox_detail, &nil_font_16, COLOR_NEON, "");
+    lv_obj_set_pos(s_notice_body, 16, 158);
+    lv_obj_set_size(s_notice_body, 208, 118);
+    lv_label_set_long_mode(s_notice_body, LV_LABEL_LONG_DOT);
+    lv_obj_set_style_text_line_space(s_notice_body, 3, 0);
+    s_notice_action = text(s_inbox_detail, &nil_font_12, COLOR_MID, "");
+    lv_obj_align(s_notice_action, LV_ALIGN_BOTTOM_MID, 0, -8);
 }
 
 // ---------------------------------------------------------------- detail
@@ -506,8 +574,12 @@ static void show_page(nil_page_t p) {
         lv_obj_delete(s_todo);
         s_todo = NULL;
     }
+    if (p != NIL_PAGE_INBOX && p != NIL_PAGE_INBOX_DETAIL) {
+        if (s_inbox) { lv_obj_delete(s_inbox); s_inbox = NULL; }
+        if (s_inbox_detail) { lv_obj_delete(s_inbox_detail); s_inbox_detail = NULL; }
+    }
     s_page = p;
-    lv_obj_t *pages[] = { s_card, s_list, s_detail, s_reader, s_net, s_todo };
+    lv_obj_t *pages[] = { s_card, s_list, s_detail, s_reader, s_net, s_todo, s_inbox, s_inbox_detail };
     for (int i = 0; i < (int)(sizeof(pages) / sizeof(pages[0])); i++) {
         if (!pages[i]) continue;
         if (i == (int)p) lv_obj_remove_flag(pages[i], LV_OBJ_FLAG_HIDDEN);
@@ -549,6 +621,63 @@ void nil_ui_show_todos(const nil_todo_page_t *page, uint16_t selected, bool time
     }
 }
 
+void nil_ui_show_inbox(const nil_inbox_t *inbox, const nil_nav_t *nav, bool configured) {
+    if (!s_inbox) build_inbox();
+    if (s_page != NIL_PAGE_INBOX) show_page(NIL_PAGE_INBOX);
+    uint16_t count = inbox ? inbox->count : 0;
+    uint16_t selected = nav && nav->inbox_index < count ? nav->inbox_index : 0;
+    if (count) {
+        lv_obj_add_flag(s_inbox_empty, LV_OBJ_FLAG_HIDDEN);
+        lv_label_set_text_fmt(s_inbox_position, "%u/%u", (unsigned)selected + 1, (unsigned)count);
+    } else {
+        lv_label_set_text(s_inbox_position, "");
+        lv_label_set_text(s_inbox_empty,
+                          configured ? "暂无 Agent 通知\n联网后会自动拉取" :
+                                       "未配置 Agent 收件箱\n请在插件绑定后重新生成固件");
+        lv_obj_remove_flag(s_inbox_empty, LV_OBJ_FLAG_HIDDEN);
+    }
+    uint16_t top = nil_nav_list_top(selected, count, LIST_ROWS);
+    for (int i = 0; i < LIST_ROWS; i++) {
+        uint16_t index = top + (uint16_t)i;
+        const nil_inbox_item_t *item = nil_inbox_at(inbox, index);
+        if (!item) {
+            lv_obj_add_flag(s_inbox_rows[i], LV_OBJ_FLAG_HIDDEN);
+            continue;
+        }
+        lv_obj_remove_flag(s_inbox_rows[i], LV_OBJ_FLAG_HIDDEN);
+        bool active = index == selected;
+        lv_obj_set_style_bg_color(s_inbox_rows[i], lv_color_hex(active ? COLOR_SELECT : COLOR_BG), 0);
+        lv_obj_set_style_border_color(s_inbox_rows[i], lv_color_hex(active ? COLOR_NEON : COLOR_BG), 0);
+        lv_obj_set_style_text_color(s_inbox_title[i], lv_color_hex(item->acked ? COLOR_MID : COLOR_NEON), 0);
+        lv_label_set_text(s_inbox_title[i], item->title[0] ? item->title : "(无标题)");
+        char meta[64];
+        snprintf(meta, sizeof(meta), "%s · %s", inbox_kind_text(item), item->acked ? "已确认" : "未读");
+        lv_label_set_text(s_inbox_meta[i], meta);
+    }
+}
+
+void nil_ui_show_inbox_detail(const nil_inbox_item_t *item, const nil_nav_t *nav) {
+    (void)nav;
+    if (!item) return;
+    if (!s_inbox_detail) build_inbox_detail();
+    if (s_page != NIL_PAGE_INBOX_DETAIL) show_page(NIL_PAGE_INBOX_DETAIL);
+    lv_label_set_text_fmt(s_notice_kind, "%s · %s", inbox_kind_text(item), item->acked ? "已确认" : "未读");
+    lv_label_set_text(s_notice_title, item->title[0] ? item->title : "(无标题)");
+    if (item->created_at[0]) lv_label_set_text_fmt(s_notice_time, "时间：%s", item->created_at);
+    else lv_label_set_text(s_notice_time, "");
+    lv_label_set_text(s_notice_body, item->body[0] ? item->body : "(无正文)");
+    lv_label_set_text(s_notice_action,
+                      item->acked ? "已确认收到 · 长按返回" : "短按确定：确认收到 · 长按返回");
+}
+
+void nil_ui_set_inbox_hint(const nil_inbox_t *inbox, bool configured) {
+    if (!s_card_inbox) return;
+    (void)configured;
+    uint16_t unread = nil_inbox_unread(inbox);
+    if (unread) lv_label_set_text_fmt(s_card_inbox, "长按下：Agent 收件箱 · %u 未读", (unsigned)unread);
+    else lv_label_set_text(s_card_inbox, "长按下：Agent 收件箱");
+}
+
 void nil_ui_show_card(void) {
     show_page(NIL_PAGE_CARD);
     nil_avatar_rest(&s_avatar);
@@ -568,6 +697,10 @@ void nil_ui_avatar_play(void) {
 void nil_ui_set_recording(bool on) {
     if (on == s_recording) return;
     s_recording = on;
+    if (s_card_inbox) {
+        if (on) lv_obj_add_flag(s_card_inbox, LV_OBJ_FLAG_HIDDEN);
+        else lv_obj_remove_flag(s_card_inbox, LV_OBJ_FLAG_HIDDEN);
+    }
     if (on) {
         if (s_avatar_timer) lv_timer_pause(s_avatar_timer);
         nil_avatar_rest(&s_avatar);

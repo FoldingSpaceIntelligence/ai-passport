@@ -215,3 +215,23 @@ test('firmware copy excludes private device-token headers from the source checko
   assert.equal(fs.readFileSync(path.join(firmware, 'main', 'nil_secrets.h'), 'utf8').includes('must-not-leak'), true)
   assert.equal(JSON.stringify(personalization.status()).includes('must-not-leak'), false)
 })
+
+test('Context Hub device token is injected only into the isolated build header', async t => {
+  const { firmware, idfExport, profile, root } = fixture(t)
+  const calls = []
+  const personalization = createPersonalization({
+    config: { firmwareRoot: firmware, profileFile: profile, idfExport, buildRoot: path.join(root, 'builds') },
+    run: instrumentedRun(calls),
+  })
+  personalization.saveProfile({ name: 'John', title: '空间折叠创始人｜CEO', id: 'john' })
+  const token = 'psp_build_only_test_token_123456'
+  personalization.startBuild({ hub: { endpoint: 'https://context.example', deviceToken: token } })
+  await personalization.waitForBuild()
+  assert.equal(personalization.status().build.phase, 'ready')
+  const header = fs.readFileSync(path.join(root, 'builds', 'repo', 'main', 'nil_secrets.h'), 'utf8')
+  assert.match(header, /#define NIL_HUB_URL "https:\/\/context\.example"/)
+  assert.match(header, /#define NIL_HUB_DEVICE_TOKEN "psp_build_only_test_token_123456"/)
+  assert.equal(fs.existsSync(path.join(firmware, 'main', 'nil_secrets.h')), false)
+  assert.equal(JSON.stringify(personalization.status()).includes(token), false)
+  assert.throws(() => personalization.startBuild({ hub: { endpoint: 'http://context.example', deviceToken: 'psp_12345678' } }), /HTTPS/)
+})

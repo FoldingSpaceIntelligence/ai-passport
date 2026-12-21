@@ -139,6 +139,7 @@ test('host companion completes enrollment, hides bearer tokens, lists and acknow
     assert.equal(approved.binding.person.name, '测试用户')
     assert.equal(approved.binding.network.name, 'Test Network')
     assert.equal(JSON.stringify(companion.status()).includes(DEVICE_SECRET), false)
+    assert.deepEqual(companion.hubDeviceConfig(), { endpoint: gateway.endpoint, deviceToken: DEVICE_SECRET })
     assert.equal(fs.readFileSync(stateFile, 'utf8').includes(DEVICE_SECRET), true, 'the host stores the bearer in its private state file')
     await assert.rejects(companion.beginEnrollment({ endpoint: gateway.endpoint, code: issued.code, deviceId: 'ai-passport-other', deviceName: 'Other' }), /已绑定/)
 

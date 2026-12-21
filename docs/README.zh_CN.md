@@ -63,10 +63,12 @@ Web Bluetooth 页面保留为其他系统或偏好浏览器时的备用配网方
 从 `0x0` 写入可能重置工牌上的 Wi‑Fi、亮度等 NVS 设置；录音所在的 `storage`
 分区不在合并镜像范围内。
 
-Wi‑Fi 凭据和设备令牌仍通过蓝牙配网和 Context Hub 下发，不经过 USB。固件直接消费
-令牌、审批结果与语音反馈仍是后续工作。插件元数据见 [`package.json`](/package.json)，
-核心代码见 [`passport.js`](/passport.js)、[`personalization.js`](/personalization.js)
-与 [`client.js`](/client.js)。运行 `node --test *.test.js` 可执行插件测试。
+已有 Context Hub 绑定时，个性化构建还会把网关地址和工牌令牌写入隔离构建目录中
+被忽略的 `main/nil_secrets.h`。固件随后可以在工牌上显示最新的审批和待办，并发送
+现有的幂等回执 ACK。ACK 只表示“已收到”；批准/拒绝操作、通过 USB 直接下发令牌
+和语音反馈仍是后续工作。插件元数据见 [`package.json`](/package.json)，核心代码见
+[`passport.js`](/passport.js)、[`personalization.js`](/personalization.js) 与
+[`client.js`](/client.js)。运行 `node --test *.test.js` 可执行插件测试。
 
 ## 找到你的起点
 

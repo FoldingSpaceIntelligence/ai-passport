@@ -101,3 +101,16 @@ python3 tools/nil_apply_member.py <id>   # 例如 nil / john
 ```
 
 这会更新 main/nil_member.h、头像 clips，以及 BLUFI 名称。服务器 NIL_DEVICE_TOKENS 里该设备令牌的名称必须等于 <id>，上传才会进 data/<id>/。
+
+## Agent 收件箱（显示与确认收到）
+
+在 DSH 插件里完成 Context Hub 飞书绑定后，重新生成个性化固件会把当前绑定网关地址和工牌令牌写入
+隔离构建目录的 `main/nil_secrets.h`（不提交，也不出现在插件状态里）。
+
+- 工牌首页提示「长按下：Agent 收件箱」，长按下键打开列表；上下选择，短按确定打开通知详情。
+- 详情页短按确定会向 Context Hub 发送幂等 ACK，表示「已收到」；长按确定返回列表，再长按返回首页。
+  **ACK 不是批准或拒绝**；审批决定仍待后续协议和固件实现。
+- 工牌联网且未在录音时，约每 60 秒拉取一次 `GET <网关>/v1/passport/notifications`；
+  失败会从 15 秒退避到 30 分钟。最多保留最新 8 条，标题/正文过长会截断。
+- 通知缓存目前只在 RAM 中，重启后联网重新拉取；已确认状态以 Context Hub 返回的 `ackedAt` 为准。
+  未配置 Context Hub 令牌时，面板会提示未配置，不会发起请求。

@@ -18,7 +18,9 @@ static nil_effect_t card_key(nil_nav_t *n, nil_key_t key) {
     case NIL_KEY_UP_LONG:
         return NIL_EFFECT_BRIGHTNESS;
     case NIL_KEY_DOWN_LONG:
-        return NIL_EFFECT_NONE;
+        n->page = NIL_PAGE_INBOX;
+        n->inbox_index = 0;
+        return NIL_EFFECT_OPEN_INBOX;
     }
     return NIL_EFFECT_NONE;
 }
@@ -133,6 +135,46 @@ static nil_effect_t net_key(nil_nav_t *n, nil_key_t key) {
     return NIL_EFFECT_NONE;
 }
 
+static nil_effect_t inbox_key(nil_nav_t *n, nil_key_t key) {
+    switch (key) {
+    case NIL_KEY_UP:
+        if (n->inbox_index == 0) return NIL_EFFECT_NONE;
+        n->inbox_index--;
+        return NIL_EFFECT_INBOX_MOVED;
+    case NIL_KEY_DOWN:
+        if (n->inbox_count == 0 || n->inbox_index + 1 >= n->inbox_count) return NIL_EFFECT_NONE;
+        n->inbox_index++;
+        return NIL_EFFECT_INBOX_MOVED;
+    case NIL_KEY_OK:
+        if (n->inbox_count == 0) return NIL_EFFECT_NONE;
+        n->page = NIL_PAGE_INBOX_DETAIL;
+        return NIL_EFFECT_OPEN_INBOX_ITEM;
+    case NIL_KEY_OK_LONG:
+        n->page = NIL_PAGE_CARD;
+        return NIL_EFFECT_SHOW_CARD;
+    case NIL_KEY_UP_LONG:
+    case NIL_KEY_DOWN_LONG:
+        break;
+    }
+    return NIL_EFFECT_NONE;
+}
+
+static nil_effect_t inbox_detail_key(nil_nav_t *n, nil_key_t key) {
+    switch (key) {
+    case NIL_KEY_OK:
+        return NIL_EFFECT_INBOX_ACK;
+    case NIL_KEY_OK_LONG:
+        n->page = NIL_PAGE_INBOX;
+        return NIL_EFFECT_CLOSE_INBOX_ITEM;
+    case NIL_KEY_UP:
+    case NIL_KEY_DOWN:
+    case NIL_KEY_UP_LONG:
+    case NIL_KEY_DOWN_LONG:
+        break;
+    }
+    return NIL_EFFECT_NONE;
+}
+
 nil_effect_t nil_nav_key(nil_nav_t *n, nil_key_t key) {
     switch (n->page) {
     case NIL_PAGE_CARD:   return card_key(n, key);
@@ -141,6 +183,8 @@ nil_effect_t nil_nav_key(nil_nav_t *n, nil_key_t key) {
     case NIL_PAGE_READER: return reader_key(n, key);
     case NIL_PAGE_NET:    return net_key(n, key);
     case NIL_PAGE_TODO:   return todo_key(n, key);
+    case NIL_PAGE_INBOX:  return inbox_key(n, key);
+    case NIL_PAGE_INBOX_DETAIL: return inbox_detail_key(n, key);
     }
     return NIL_EFFECT_NONE;
 }
@@ -159,6 +203,16 @@ void nil_nav_set_todo_count(nil_nav_t *n, uint16_t count) {
     n->todo_count = count;
     if (count == 0) n->todo_index = 0;
     else if (n->todo_index >= count) n->todo_index = count - 1;
+}
+
+void nil_nav_set_inbox_count(nil_nav_t *n, uint16_t count) {
+    n->inbox_count = count;
+    if (count == 0) {
+        n->inbox_index = 0;
+        if (n->page == NIL_PAGE_INBOX_DETAIL) n->page = NIL_PAGE_INBOX;
+    } else if (n->inbox_index >= count) {
+        n->inbox_index = count - 1;
+    }
 }
 
 void nil_nav_clip_deleted(nil_nav_t *n, uint16_t new_count) {

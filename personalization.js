@@ -243,6 +243,38 @@ function profileFingerprint(profile) {
   })).digest('hex').slice(0, 16)
 }
 
+function buildHubConfig(hub) {
+  if (hub === null || hub === undefined) return null
+  if (typeof hub !== 'object' || typeof hub.endpoint !== 'string' || typeof hub.deviceToken !== 'string')
+    throw new Error('Context Hub 绑定资料不完整，无法写入 Agent 收件箱配置')
+  let url
+  try { url = new URL(hub.endpoint) } catch { throw new Error('Context Hub 地址无效') }
+  const loopback = ['127.0.0.1', 'localhost', '[::1]', '::1'].includes(url.hostname)
+  if (!(url.protocol === 'https:' || (url.protocol === 'http:' && loopback)))
+    throw new Error('Context Hub 必须使用 HTTPS（本机开发地址可用 HTTP）')
+  if (!/^[A-Za-z0-9_.:-]{8,512}$/.test(hub.deviceToken))
+    throw new Error('Context Hub 电子工牌令牌格式不正确')
+  return { endpoint: url.origin, deviceToken: hub.deviceToken }
+}
+
+function cString(value) {
+  return String(value).replace(/\\/g, '\\\\').replace(/"/g, '\\"')
+}
+
+function writeHubSecrets(repo, hub) {
+  const header = [
+    '// Generated in the isolated build copy by the DSH AI Passport plugin.',
+    '// Never copy this file back to the source checkout or commit it.',
+    '#pragma once',
+    `#define NIL_HUB_URL "${cString(hub.endpoint)}"`,
+    `#define NIL_HUB_DEVICE_TOKEN "${cString(hub.deviceToken)}"`,
+    '',
+  ].join('\n')
+  const target = path.join(repo, 'main', 'nil_secrets.h')
+  fs.writeFileSync(target, header, { mode: 0o600 })
+  try { fs.chmodSync(target, 0o600) } catch { /* best effort */ }
+}
+
 function publicProfile(profile) {
   return {
     id: profile.id,
@@ -444,13 +476,14 @@ export function createPersonalization({
     }, null, 2) + '\n', 'utf8')
   }
 
-  function startBuild() {
+  function startBuild(options = {}) {
     if (disposed) throw new Error('插件正在停止')
     if (build && (build.phase === 'staging' || build.phase === 'building')) throw new Error('个性化固件正在生成，请等待完成')
     if (flash.phase === 'flashing') throw new Error('正在烧录，暂时不能开始新的构建')
     if (!firmwareAvailable()) throw new Error('当前安装不包含 Nil Passport 固件源码；请从含固件的仓库安装插件或配置 firmwareRoot')
     const idf = idfExportSelection()
     if (!idf.configured) throw new Error('未找到 ESP-IDF 5.5.3 的 export.sh；请填写其绝对路径后重试')
+    const hub = buildHubConfig(options.hub)
     const profile = savedProfile()
     const fingerprint = profileFingerprint(profile)
     const startedAt = iso(now)
@@ -460,10 +493,12 @@ export function createPersonalization({
     build = { phase: 'staging', message: '正在准备个性化成员资源…', startedAt, finishedAt: null, artifact: null, size: null, sha256: null, profileId: profile.id, fingerprint }
     flash = { ...flash, phase: 'idle', message: '' }
     const runOptionsBase = { env: process.env, maxOutput: 64 * 1024, onChild: child => { activeChild = child } }
+    const redact = text => hub ? String(text).split(hub.deviceToken).join('[redacted]') : String(text)
     buildPromise = (async () => {
       try {
         if (disposed) throw new Error('插件已停止')
         const repo = copySources()
+        if (hub) writeHubSecrets(repo, hub)
         writeMemberPack(repo, profile)
         const applied = await run(python, ['tools/nil_apply_member.py', profile.id], {
           ...runOptionsBase, cwd: repo, timeoutMs: 120000,
@@ -499,7 +534,7 @@ export function createPersonalization({
         writePrivateJson(buildMetaFile, build)
       } catch (error) {
         activeChild = null
-        build = { ...build, phase: 'failed', message: String(error?.message || error).slice(-1000), finishedAt: iso(now) }
+        build = { ...build, phase: 'failed', message: redact(error?.message || error).slice(-1000), finishedAt: iso(now) }
       } finally {
         buildPromise = null
       }

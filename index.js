@@ -151,7 +151,7 @@ export function apply(ctx, config = {}) {
         if (action === 'save-profile') return sendJson(response, 200, { ok: true, personalization: personalization.saveProfile(body) })
         if (action === 'clear-profile-avatar') return sendJson(response, 200, { ok: true, personalization: personalization.clearAvatar() })
         if (action === 'build-profile') {
-          personalization.startBuild()
+          personalization.startBuild({ hub: companion.hubDeviceConfig() })
           return sendJson(response, 200, { ok: true, personalization: personalization.status() })
         }
         if (action === 'flash-profile') {

@@ -1,5 +1,6 @@
 // main/nil_cloud.c - see nil_cloud.h. API: nil-passport-backend docs/openapi.json.
 #include "nil_cloud.h"
+#include "nil_inbox.h"
 #include "nil_json.h"
 #include "nil_meta.h"
 #include "nil_net.h"
@@ -15,6 +16,12 @@
 #ifndef NIL_DEVICE_TOKEN
 #define NIL_DEVICE_TOKEN ""
 #endif
+#ifndef NIL_HUB_URL
+#define NIL_HUB_URL ""
+#endif
+#ifndef NIL_HUB_DEVICE_TOKEN
+#define NIL_HUB_DEVICE_TOKEN ""
+#endif
 
 #include "esp_crt_bundle.h"
 #include "esp_heap_caps.h"
@@ -23,6 +30,7 @@
 #include "esp_random.h"
 #include "esp_timer.h"
 #include "freertos/FreeRTOS.h"
+#include "freertos/semphr.h"
 #include "freertos/task.h"
 
 #include <stdatomic.h>
@@ -50,6 +58,11 @@ static const char *TAG = "nil_cloud";
 #define NO_JOB            UINT32_MAX
 #define TIME_WAIT_MS      60000              // after going online, wait this long for SNTP
 #define TASK_STACK        8192
+#define INBOX_POLL_MS     (60 * 1000)
+#define INBOX_RETRY_MIN_MS 15000
+#define INBOX_RETRY_MAX_MS (30 * 60 * 1000)
+#define INBOX_URL_MAX     224
+#define INBOX_HTTP_TIMEOUT_MS 20000
 
 typedef enum {
     RES_OK = 0,
@@ -78,6 +91,14 @@ static uint32_t s_poll_ms = POLL_FIRST_MS;
 static uint32_t s_poll_at;
 static uint32_t s_failed_check_at;
 static bool s_reclaim_pending;
+static nil_inbox_t s_inbox;
+static SemaphoreHandle_t s_inbox_lock;
+static bool s_inbox_enabled;
+static volatile bool s_inbox_blocked;
+static uint32_t s_inbox_at;
+static uint32_t s_inbox_retry_ms = INBOX_RETRY_MIN_MS;
+static bool s_ack_pending;
+static char s_ack_id[NIL_INBOX_ID_MAX + 1];
 
 static uint32_t now_ms(void) {
     return (uint32_t)(esp_timer_get_time() / 1000);
@@ -469,6 +490,141 @@ static bool dated_enough(const nil_meta_t *m) {
     return s_online_since && (int32_t)(now_ms() - s_online_since) >= TIME_WAIT_MS;
 }
 
+// ---------------------------------------------------------------- Agent inbox
+static esp_http_client_handle_t inbox_http_open(const char *url, esp_http_client_method_t method) {
+    esp_http_client_config_t cfg = {
+        .url = url,
+        .method = method,
+        .timeout_ms = INBOX_HTTP_TIMEOUT_MS,
+        .crt_bundle_attach = esp_crt_bundle_attach,
+        .buffer_size = 1536,
+        .buffer_size_tx = 1024,
+    };
+    esp_http_client_handle_t c = esp_http_client_init(&cfg);
+    if (c) esp_http_client_set_header(c, "Authorization", "Bearer " NIL_HUB_DEVICE_TOKEN);
+    return c;
+}
+
+static void inbox_block(void) {
+    if (!s_inbox_blocked) ESP_LOGE(TAG, "Context Hub token refused; inbox polling stops until restart");
+    s_inbox_blocked = true;
+    emit();
+}
+
+static result_t inbox_fetch(void) {
+    char url[INBOX_URL_MAX];
+    if (snprintf(url, sizeof(url), "%s/v1/passport/notifications", NIL_HUB_URL) >= (int)sizeof(url)) return RES_RETRY;
+    nil_inbox_t *fresh = calloc(1, sizeof(*fresh));
+    nil_inbox_reader_t *reader = malloc(sizeof(*reader));
+    char *buf = malloc(CHUNK);
+    esp_http_client_handle_t c = inbox_http_open(url, HTTP_METHOD_GET);
+    result_t r = RES_RETRY;
+    int code = -1;
+    if (!fresh || !reader || !buf || !c) goto done;
+    nil_inbox_init(fresh);
+    nil_inbox_reader_init(reader, fresh);
+    if (esp_http_client_open(c, 0) != ESP_OK || esp_http_client_fetch_headers(c) < 0) goto done;
+    code = esp_http_client_get_status_code(c);
+    r = classify(code);
+    if (r != RES_OK) goto done;
+    r = RES_RETRY;
+    for (;;) {
+        int n = esp_http_client_read(c, buf, CHUNK);
+        if (n < 0) goto done;
+        if (n == 0) break;
+        if (!nil_inbox_reader_feed(reader, buf, (size_t)n)) goto done;
+    }
+    if (!nil_inbox_reader_finish(reader) || !esp_http_client_is_complete_data_received(c)) goto done;
+    if (s_inbox_lock && xSemaphoreTake(s_inbox_lock, pdMS_TO_TICKS(50)) == pdTRUE) {
+        s_inbox = *fresh;
+        xSemaphoreGive(s_inbox_lock);
+    } else {
+        goto done;
+    }
+    r = RES_OK;
+    ESP_LOGI(TAG, "Agent inbox: %u notifications, %u unread", (unsigned)fresh->count,
+             (unsigned)nil_inbox_unread(fresh));
+    emit();
+
+done:
+    if (c) esp_http_client_cleanup(c);
+    free(buf);
+    free(reader);
+    free(fresh);
+    if (r != RES_OK) ESP_LOGW(TAG, "Agent inbox fetch failed (HTTP %d)", code);
+    return r;
+}
+
+static result_t inbox_ack(void) {
+    if (!s_inbox_lock) return RES_RETRY;
+    char id[NIL_INBOX_ID_MAX + 1];
+    if (xSemaphoreTake(s_inbox_lock, pdMS_TO_TICKS(50)) != pdTRUE) return RES_RETRY;
+    strlcpy(id, s_ack_id, sizeof(id));
+    xSemaphoreGive(s_inbox_lock);
+    if (!id[0]) return RES_RETRY;
+    char url[INBOX_URL_MAX];
+    if (snprintf(url, sizeof(url), "%s/v1/passport/notifications/%s/ack", NIL_HUB_URL, id) >= (int)sizeof(url))
+        return RES_RETRY;
+    esp_http_client_handle_t c = inbox_http_open(url, HTTP_METHOD_POST);
+    result_t r = RES_RETRY;
+    int code = -1;
+    if (c && esp_http_client_open(c, 0) == ESP_OK && esp_http_client_fetch_headers(c) >= 0) {
+        code = esp_http_client_get_status_code(c);
+        r = classify(code);
+    }
+    if (c) esp_http_client_cleanup(c);
+    if (r == RES_OK) {
+        if (s_inbox_lock && xSemaphoreTake(s_inbox_lock, pdMS_TO_TICKS(50)) == pdTRUE) {
+            nil_inbox_mark_acked(&s_inbox, id);
+            xSemaphoreGive(s_inbox_lock);
+        }
+        ESP_LOGI(TAG, "Agent inbox ACK accepted");
+        emit();
+    } else {
+        ESP_LOGW(TAG, "Agent inbox ACK failed (HTTP %d)", code);
+    }
+    return r;
+}
+
+static bool inbox_ack_pending(void) {
+    if (!s_inbox_lock) return false;
+    bool pending = false;
+    if (xSemaphoreTake(s_inbox_lock, pdMS_TO_TICKS(20)) == pdTRUE) {
+        pending = s_ack_pending;
+        xSemaphoreGive(s_inbox_lock);
+    }
+    return pending;
+}
+
+static void inbox_work(void) {
+    if (inbox_ack_pending()) {
+        result_t r = inbox_ack();
+        if (s_inbox_lock && xSemaphoreTake(s_inbox_lock, pdMS_TO_TICKS(50)) == pdTRUE) {
+            if (r == RES_OK || r == RES_AUTH || r == RES_MISSING) s_ack_pending = false;
+            xSemaphoreGive(s_inbox_lock);
+        }
+        if (r == RES_AUTH) { inbox_block(); return; }
+        if (r == RES_OK) {
+            s_inbox_retry_ms = INBOX_RETRY_MIN_MS;
+            s_inbox_at = now_ms() + INBOX_POLL_MS;
+            return;
+        }
+        s_inbox_at = now_ms() + s_inbox_retry_ms;
+        s_inbox_retry_ms = s_inbox_retry_ms * 2 > INBOX_RETRY_MAX_MS ? INBOX_RETRY_MAX_MS : s_inbox_retry_ms * 2;
+        return;
+    }
+    if (!due(s_inbox_at)) return;
+    result_t r = inbox_fetch();
+    if (r == RES_AUTH) { inbox_block(); return; }
+    if (r == RES_OK) {
+        s_inbox_retry_ms = INBOX_RETRY_MIN_MS;
+        s_inbox_at = now_ms() + INBOX_POLL_MS;
+    } else {
+        s_inbox_at = now_ms() + s_inbox_retry_ms;
+        s_inbox_retry_ms = s_inbox_retry_ms * 2 > INBOX_RETRY_MAX_MS ? INBOX_RETRY_MAX_MS : s_inbox_retry_ms * 2;
+    }
+}
+
 static bool can_work(void) {
     return !s_recording && nil_net_online() && !s_blocked && due(s_retry_at);
 }
@@ -556,6 +712,10 @@ static uint32_t next_job(uint32_t now) {
         // A transient heap shortage must not strand pending work until the next recording.
         wait = RETRY_MIN_MS;
     }
+    if (s_inbox_enabled && !s_inbox_blocked) {
+        uint32_t inbox_wait = delay_until(now, s_inbox_at);
+        if (inbox_wait < wait) wait = inbox_wait;
+    }
     uint32_t retry = delay_until(now, s_retry_at);
     return wait != NO_JOB && wait < retry ? retry : wait;
 }
@@ -603,6 +763,7 @@ static uint32_t service_cloud(void) {
             s_clock_retry_at = now + CLOCK_RETRY_MS;
         }
         if (can_work()) work();
+        if (s_inbox_enabled && !s_inbox_blocked && due(s_inbox_at)) inbox_work();
     } else if (s_online_since) {
         s_online_since = 0;
         s_wifi_started_at = now;
@@ -683,6 +844,13 @@ esp_err_t nil_cloud_init(nil_cloud_cb_t cb) {
         // Network time is still useful for local recordings and TODO expiry.
         s_blocked = true;
     }
+    s_inbox_lock = xSemaphoreCreateMutex();
+    nil_inbox_init(&s_inbox);
+    s_inbox_enabled = s_inbox_lock && NIL_HUB_URL[0] && NIL_HUB_DEVICE_TOKEN[0];
+    s_inbox_at = now_ms();
+    if (!s_inbox_enabled) {
+        ESP_LOGI(TAG, "Agent inbox disabled: no Context Hub token in this firmware build");
+    }
     if (xTaskCreate(cloud_task, "nil_cloud", TASK_STACK, NULL, 3, &s_task) != pdPASS) {
         return ESP_ERR_NO_MEM;
     }
@@ -710,4 +878,39 @@ void nil_cloud_activity(uint16_t *id, uint8_t *stage) {
 
 bool nil_cloud_blocked(void) {
     return s_blocked;
+}
+
+bool nil_cloud_inbox_enabled(void) {
+    return s_inbox_enabled;
+}
+
+void nil_cloud_inbox_snapshot(nil_inbox_t *out) {
+    if (!out) return;
+    nil_inbox_init(out);
+    if (s_inbox_lock && xSemaphoreTake(s_inbox_lock, pdMS_TO_TICKS(50)) == pdTRUE) {
+        *out = s_inbox;
+        xSemaphoreGive(s_inbox_lock);
+    }
+}
+
+void nil_cloud_inbox_refresh(void) {
+    if (!s_inbox_enabled || s_inbox_blocked) return;
+    s_inbox_at = now_ms();
+    nil_cloud_kick();
+}
+
+bool nil_cloud_inbox_ack(const char *id) {
+    if (!s_inbox_enabled || s_inbox_blocked || !s_inbox_lock || !id) return false;
+    size_t len = strlen(id);
+    if (!len || len > NIL_INBOX_ID_MAX) return false;
+    if (xSemaphoreTake(s_inbox_lock, pdMS_TO_TICKS(50)) != pdTRUE) return false;
+    bool accepted = !s_ack_pending;
+    if (accepted) {
+        memcpy(s_ack_id, id, len + 1);
+        s_ack_pending = true;
+        s_inbox_at = now_ms();
+    }
+    xSemaphoreGive(s_inbox_lock);
+    if (accepted) nil_cloud_kick();
+    return accepted;
 }

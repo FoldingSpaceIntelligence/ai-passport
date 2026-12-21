@@ -9,6 +9,7 @@
 
 #include "nil_nav.h"
 #include "nil_store.h"
+#include "nil_inbox.h"
 #include <stdbool.h>
 #include <stdint.h>
 
@@ -31,6 +32,9 @@ typedef enum {
     NIL_TOAST_NET_DONE,
     NIL_TOAST_TODO_SAVE_FAILED,
     NIL_TOAST_NO_LOCAL_AUDIO,
+    NIL_TOAST_INBOX_ACK_SENT,
+    NIL_TOAST_INBOX_ALREADY,
+    NIL_TOAST_INBOX_BUSY,
 } nil_toast_t;
 
 void nil_ui_init(void);
@@ -44,6 +48,12 @@ void nil_ui_set_recording(bool on);
 // title or start date and time, plus the length and any pending processing step.
 void nil_ui_show_list(const nil_clip_t *clips, int count, const nil_nav_t *nav);
 void nil_ui_show_todos(const nil_todo_page_t *page, uint16_t selected, bool time_known);
+
+// Agent Context Hub inbox. Items are supplied newest first by the nav index.
+// `configured` distinguishes a disabled build from an empty inbox.
+void nil_ui_show_inbox(const nil_inbox_t *inbox, const nil_nav_t *nav, bool configured);
+void nil_ui_show_inbox_detail(const nil_inbox_item_t *item, const nil_nav_t *nav);
+void nil_ui_set_inbox_hint(const nil_inbox_t *inbox, bool configured);
 
 // Draw the detail page for `clip` with the action selection in `nav`.
 void nil_ui_show_detail(const nil_clip_t *clip, const nil_nav_t *nav);

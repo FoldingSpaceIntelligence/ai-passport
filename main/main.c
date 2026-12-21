@@ -19,6 +19,7 @@
 #include "nil_audio.h"
 #include "nil_backlight.h"
 #include "nil_cloud.h"
+#include "nil_inbox.h"
 #include "nil_nav.h"
 #include "nil_net.h"
 #include "nil_reader.h"
@@ -82,6 +83,7 @@ static uint32_t s_battery_due_ms;
 static bool s_battery_due;
 static nil_reader_t s_reader;
 static nil_todo_page_t s_todos;
+static nil_inbox_t s_inbox;
 static bool s_setup_mode;
 static bool s_phone_seen;          // setup mode: a phone connected this boot
 static uint32_t s_restart_at_ms;   // setup mode: restart when non-zero and reached
@@ -358,6 +360,27 @@ static void toggle_todo(void) {
     }
 }
 
+// ---------------------------------------------------------------- Agent inbox
+static void refresh_inbox_view(void) {
+    nil_cloud_inbox_snapshot(&s_inbox);
+    nil_nav_set_inbox_count(&s_nav, (uint16_t)s_inbox.count);
+    if (!bsp_lvgl_lock(LOCK_MS)) return;
+    bool configured = nil_cloud_inbox_enabled();
+    nil_ui_set_inbox_hint(&s_inbox, configured);
+    if (s_nav.page == NIL_PAGE_INBOX) {
+        nil_ui_show_inbox(&s_inbox, &s_nav, configured);
+    } else if (s_nav.page == NIL_PAGE_INBOX_DETAIL) {
+        const nil_inbox_item_t *item = nil_inbox_at(&s_inbox, s_nav.inbox_index);
+        if (item) nil_ui_show_inbox_detail(item, &s_nav);
+        else nil_ui_show_inbox(&s_inbox, &s_nav, configured);
+    }
+    bsp_lvgl_unlock();
+}
+
+static const nil_inbox_item_t *open_inbox_item(void) {
+    return nil_inbox_at(&s_inbox, s_nav.inbox_index);
+}
+
 // ---------------------------------------------------------------- keys
 static void handle_key(nil_key_t key) {
     nil_effect_t effect = nil_nav_key(&s_nav, key);
@@ -407,6 +430,7 @@ static void handle_key(nil_key_t key) {
             nil_ui_show_card();
             bsp_lvgl_unlock();
         }
+        refresh_inbox_view();
         break;
     case NIL_EFFECT_BRIGHTNESS: {
         static const nil_toast_t TOASTS[NIL_BACKLIGHT_LEVELS] = {
@@ -460,6 +484,23 @@ static void handle_key(nil_key_t key) {
     case NIL_EFFECT_TODO_CHECK:
         toggle_todo();
         break;
+    case NIL_EFFECT_OPEN_INBOX:
+        nil_cloud_inbox_refresh();
+        refresh_inbox_view();
+        break;
+    case NIL_EFFECT_INBOX_MOVED:
+    case NIL_EFFECT_OPEN_INBOX_ITEM:
+    case NIL_EFFECT_CLOSE_INBOX_ITEM:
+        refresh_inbox_view();
+        break;
+    case NIL_EFFECT_INBOX_ACK: {
+        const nil_inbox_item_t *item = open_inbox_item();
+        if (!item) break;
+        if (item->acked) toast(NIL_TOAST_INBOX_ALREADY);
+        else if (nil_cloud_inbox_ack(item->id)) toast(NIL_TOAST_INBOX_ACK_SENT);
+        else toast(NIL_TOAST_INBOX_BUSY);
+        break;
+    }
     case NIL_EFFECT_NONE:
         break;
     }
@@ -603,6 +644,7 @@ static void input_task(void *arg) {
                 break;
             case INPUT_CLOUD:
                 refresh_clips();
+                refresh_inbox_view();
                 break;
             }
         }
@@ -717,6 +759,7 @@ void app_main(void) {
         if (nil_audio_init(on_audio) != ESP_OK) ESP_LOGE(TAG, "audio worker failed to start");
         if (!s_nvs_ok || nil_net_init(on_net) != ESP_OK) ESP_LOGE(TAG, "Wi-Fi unavailable");
         nil_cloud_init(on_cloud);
+        refresh_inbox_view();
     }
     s_battery_ok = bsp_battery_init() == ESP_OK;
     update_battery();
