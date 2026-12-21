@@ -76,6 +76,24 @@ source "$HOME/esp/esp-idf-v5.5.3/export.sh"
 
 素材重新生成：`tools/nil_make_avatar.py`（像素头像动作）和 `tools/nil_make_fonts.py`（像素字库），来源与许可见 [`assets/README.md`](assets/README.md)。
 
+## 在 DSH 插件里改首页资料并烧录
+
+在 DSH 的 **AI Passport** 面板展开「0 · 工牌首页资料」，填写显示名、岗位，选择喜欢的头像图片（可选），
+点击「生成个性化固件」，生成完成后选择 USB 串口、勾选确认并点击「烧录到工牌」：
+
+- 资料保存在本机 `~/.dsh/ai-passport/profile.json`；固件在 `~/.dsh/ai-passport/firmware-build/` 的隔离副本里编译，
+  不会改动插件仓库里的 `main/nil_member.h`、头像或字库。
+- 生成沿用 `tools/nil_apply_member.py` 的成员资料机制：写入头像 clips、名字、岗位和 BLUFI 名称，再执行
+  `tools/validate.sh --firmware`。头像不上传则沿用固件当前动画；上传图片会裁成 64 × 64 的荧光绿像素头像，
+  生成四个相同的静态帧（按键触发动作仍保留，但画面不动）。
+- 每台电脑需要 ESP-IDF 5.5.3 才能编译和烧录；默认查找 `~/esp/esp-idf-v5.5.3/export.sh`，也可以在高级设置里填写路径。
+  插件还会识别 `IDF_PATH/export.sh` 与 `~/esp/*/export.sh`；也可以在高级设置里填写路径。
+  插件安装需包含本仓库的固件源码（或配置 `firmwareRoot`）。
+- 烧录写的是编译验证后的完整合并镜像（从 `0x0`），因此工牌上的 Wi‑Fi、亮度等 NVS 设置可能恢复默认；
+  录音所在的 `storage` 分区不在合并镜像范围内。烧录前必须选对串口并勾选确认。
+- 名字使用 36 px 字体时只覆盖仓库内置字名；遇到其他常见中文名会自动回退到含 GB2312 的 24 px 字体。
+  岗位使用 14 px GB2312 字体。生成前会用字库检查拒绝不支持的字符，避免缺字方块。
+
 团队成员资源包在 ../member-packs/<id>/。选用成员并写入固件：
 
 ```bash

@@ -9,6 +9,7 @@
 import { createAiPassport, errorMessage } from './passport.js'
 import { createProvisioner } from './provisioner.js'
 import { createNativeBle } from './native-ble.js'
+import { createPersonalization } from './personalization.js'
 import { randomUUID } from 'node:crypto'
 import manifest from './package.json' with { type: 'json' }
 import {
@@ -45,11 +46,13 @@ export function apply(ctx, config = {}) {
   const companion = createAiPassport({ config })
   const provisioner = createProvisioner()
   const nativeBle = createNativeBle({ config })
+  const personalization = createPersonalization({ config })
   const updateOptions = resolveUpdateOptions(config)
   let updateInFlight = false
   const isOwner = peer => peer?.principal?.kind === 'owner'
   ctx.effect(() => () => { void provisioner.stop() }, 'ai-passport: stop local BLE provisioner')
   ctx.effect(() => () => { void nativeBle.stop() }, 'ai-passport: stop native BLE helper')
+  ctx.effect(() => () => personalization.dispose(), 'ai-passport: stop profile firmware build/flash')
 
   ctx.effect(() => ctx.webServer.register({
     kind: 'exact', auth: 'required', path: '/ai-passport/status',
@@ -61,6 +64,7 @@ export function apply(ctx, config = {}) {
         update: readUpdateStatus(updateOptions.statusFile),
         ble: provisioner.status(),
         nativeBle: nativeBle.status(),
+        personalization: personalization.status(),
         ...companion.status(),
       })
     },
@@ -144,6 +148,16 @@ export function apply(ctx, config = {}) {
         if (action === 'ble-provisioner-status') return sendJson(response, 200, { ok: true, ble: provisioner.status() })
         if (action === 'native-ble-scan') return sendJson(response, 200, { ok: true, ...await nativeBle.scan(body) })
         if (action === 'native-ble-provision') return sendJson(response, 200, { ok: true, ...await nativeBle.provision(body) })
+        if (action === 'save-profile') return sendJson(response, 200, { ok: true, personalization: personalization.saveProfile(body) })
+        if (action === 'clear-profile-avatar') return sendJson(response, 200, { ok: true, personalization: personalization.clearAvatar() })
+        if (action === 'build-profile') {
+          personalization.startBuild()
+          return sendJson(response, 200, { ok: true, personalization: personalization.status() })
+        }
+        if (action === 'flash-profile') {
+          personalization.startFlash(body)
+          return sendJson(response, 200, { ok: true, personalization: personalization.status() })
+        }
         throw new Error('不支持的 AI Passport 操作')
       } catch (error) {
         return sendJson(response, 400, { ok: false, error: errorMessage(error) })

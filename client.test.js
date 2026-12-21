@@ -57,7 +57,7 @@ test('AI Passport panel registers in the sidebar and renders setup, pending auth
   const setupText = render([
     info, '', '', '', [], 0, info.defaultEndpoint, 'admin', '', null, '', 'ai-passport-usbmodem1101', '我的 AI Passport', '', false, '', [], '', '', '', null,
   ])
-  for (const expected of ['AI Passport', '1 · 发现工牌', '/dev/cu.usbmodem1101', '2 · 自研蓝牙配网', '直接在 DSH 面板里完成配网', '扫描 AI Passport', '尚未通过 DSH 内直连完成配网', '3 · Context Hub 与飞书绑定', '生成一次性入网码', '打开飞书授权', '飞书应用复用 Context Hub 网关已配置的 OAuth 应用', '本版是 DSH 主机侧配套']) {
+  for (const expected of ['AI Passport', '1 · 发现工牌', '/dev/cu.usbmodem1101', '2 · 自研蓝牙配网', '直接在 DSH 面板里完成配网', '扫描 AI Passport', '尚未通过 DSH 内直连完成配网', '3 · Context Hub 与飞书绑定', '生成一次性入网码', '打开飞书授权', '飞书应用复用 Context Hub 网关已配置的 OAuth 应用', '个性化固件']) {
     assert.ok(setupText.includes(expected), expected)
   }
   const provisionerUrl = 'http://127.0.0.1:23456/ai-passport-ble/one-time-token/'
@@ -88,4 +88,65 @@ test('AI Passport panel registers in the sidebar and renders setup, pending auth
     assert.ok(boundText.includes(expected), expected)
   }
   assert.equal(boundText.includes('生成一次性入网码'), false)
+})
+
+test('the badge home profile card exposes editable name, role, avatar, build and guarded flash controls', async () => {
+  let module
+  let stateValues = []
+  let stateIndex = 0
+  const react = {
+    useState(initial) { const i = stateIndex++; return [i < stateValues.length ? stateValues[i] : initial, () => {}] },
+    useEffect() {},
+    createElement(tag, props, ...children) { return { tag, props, children } },
+  }
+  globalThis.window = { __ModuleLoader__: { load(value) { module = value } } }
+  await import(`./client.js?profile-test=${Date.now()}`)
+  const plugin = module.factory(() => react)
+  const HomeProfile = plugin._test.HomeProfile
+  const zh = {
+    'profile.title': '0 · 工牌首页资料', 'profile.intro': '说明', 'profile.avatar': '头像', 'profile.avatarPick': '选择图片',
+    'profile.avatarHint': '头像提示', 'profile.avatarUseCurrent': '使用固件当前头像', 'profile.avatarCustom': '当前：已保存自定义头像。',
+    'profile.avatarCurrent': '当前：沿用固件内置头像。', 'profile.avatarEmpty': '内置头像', 'profile.name': '显示名',
+    'profile.titleLabel': '岗位 / 介绍', 'profile.advanced': '高级设置', 'profile.memberId': '成员标识',
+    'profile.memberIdPh': '留空自动生成', 'profile.memberIdHint': '成员提示', 'profile.idf': 'ESP-IDF export.sh 路径',
+    'profile.idfHint': '构建路径提示', 'profile.save': '保存资料', 'profile.saving': '正在保存…',
+    'profile.build': '生成个性化固件', 'profile.building': '正在生成…', 'profile.flash': '烧录到工牌', 'profile.flashing': '正在烧录…',
+    'profile.confirm': '我已确认：写入所选工牌。', 'profile.port': 'USB 烧录端口', 'profile.portHint': '关闭串口监视器。',
+    'profile.planNote': '烧录说明', 'profile.builtReady': '个性化固件已生成：{size} KB，SHA-256 前缀 {sha}…',
+    'profile.builtNone': '还没有生成个性化固件。', 'profile.builtStale': '资料已变化，请重新生成固件后再烧录。',
+    'profile.builtStaleShort': '请重新生成', 'profile.avatarChosen': '已选择自定义头像', 'profile.needIdf': '缺少 IDF', 'profile.needSource': '缺少源码',
+  }
+  const t = key => zh[key] || key
+  const info = {
+    ports: [{ path: '/dev/cu.usbmodem1101', name: 'cu.usbmodem1101' }],
+    personalization: {
+      profile: { id: 'john', name: 'John', title: '空间折叠创始人｜CEO', avatarCells: null, saved: true },
+      settings: { idfExport: '' },
+      build: { phase: 'ready', size: 123456, sha256: 'abcdef0123456789', stale: false },
+      flash: { phase: 'idle' }, capabilities: { firmwareSource: true, idfExport: { configured: true } },
+    },
+  }
+  stateValues = []; stateIndex = 0
+  const node = HomeProfile({ t, info, send: async () => ({}), getStatus: async () => ({}) })
+  const parts = []
+  const values = []
+  const walk = current => {
+    if (Array.isArray(current)) return current.forEach(walk)
+    if (typeof current === 'string' || typeof current === 'number') { parts.push(String(current)); return }
+    if (!current || typeof current !== 'object') return
+    if (current.props?.value !== undefined) values.push(String(current.props.value))
+    if (current.props?.placeholder !== undefined) values.push(String(current.props.placeholder))
+    if (current.children) walk(current.children)
+  }
+  walk(node)
+  const text = parts.join(' ')
+  for (const expected of ['工牌首页资料', '头像', '选择图片', '显示名', '岗位 / 介绍', '保存资料', '生成个性化固件', 'USB 烧录端口', '烧录到工牌', '我已确认：写入所选工牌。', '个性化固件已生成：121 KB', '/dev/cu.usbmodem1101']) {
+    assert.ok(text.includes(expected), expected)
+  }
+  assert.ok(values.includes('John'))
+  assert.ok(values.includes('空间折叠创始人｜CEO'))
+  const cells = plugin._test.quantiseAvatar(new Uint8ClampedArray(64 * 64 * 4).fill(200), 64, 64)
+  assert.equal(cells.length, 4096)
+  assert.equal(cells.every(value => value >= 0 && value <= 3), true)
+  assert.equal(plugin._test.bytesToBase64(cells).length > 1000, true)
 })

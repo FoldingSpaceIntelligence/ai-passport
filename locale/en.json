@@ -1,6 +1,6 @@
 {
   "meta": {
     "title": "AI Passport",
-    "description": "Set up an AI Passport from DSH: provision encrypted BluFi Wi-Fi directly inside the macOS panel with CoreBluetooth, or use the bundled Web Bluetooth fallback; discover USB, create or use a one-time enrollment code, bind with Feishu and acknowledge badge notifications."
+    "description": "Set the Nil Passport home avatar, name and role in DSH, build and flash a personalized image, provision encrypted BluFi Wi-Fi from the macOS panel with CoreBluetooth (or the Web Bluetooth fallback), bind with Feishu and acknowledge badge notifications."
   }
 }

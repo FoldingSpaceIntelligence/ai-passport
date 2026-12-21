@@ -47,7 +47,7 @@
 
 本仓库同时提供 **`@foldingspaceintelligence/dsh-ai-passport`**，这是
 [DeepSeek Harness](https://github.com/deepseek-ai) 的 AI Passport 插件。0.2.2 版本
-新增 **DSH 面板内直接加密蓝牙配网**（macOS）：Host 通过随插件构建的 CoreBluetooth
+新增了 **DSH 面板内直接加密蓝牙配网**（macOS）：Host 通过随插件构建的 CoreBluetooth
 helper 连接工牌的 BLUFI GATT，不需要打开网页或官方微信小程序。SSID 与密码留在
 本机 DSH Host，使用 DH‑1024 + AES‑128‑CFB + CRC16 加密发送给工牌。仅监听本机的
 Web Bluetooth 页面保留为其他系统或偏好浏览器时的备用配网方式。
@@ -56,11 +56,17 @@ Web Bluetooth 页面保留为其他系统或偏好浏览器时的备用配网方
 并提供电脑端通知收件箱与确认收到回执。飞书 OAuth 应用复用 Context Hub 网关现有
 应用，本插件无需另建飞书应用。
 
-当前版本是**电脑端配套**：Wi‑Fi 配网已实现；头像、姓名等配置仍需同事的 Nil
-Passport 固件源码提供对应 GATT 协议。通过 USB 直接向工牌写入令牌、固件端消费通知、
-审批结果与语音反馈是后续里程碑。插件元数据见 [`package.json`](/package.json)，
-核心代码见 [`passport.js`](/passport.js) 与 [`client.js`](/client.js)。运行
-`node --test *.test.js` 可执行插件测试。
+插件的「工牌首页资料」卡片可以编辑首页的头像、显示名和岗位。资料保存在本机 DSH
+目录；Host 使用仓库内的成员资料机制在隔离副本中编译个性化 Nil Passport 固件，
+并在用户明确确认后把合并镜像烧录到所选 USB 串口。每个人都可以维护自己的资料并
+在本机生成固件；插件不会改动源码 checkout。编译和烧录需要本机有 ESP-IDF 5.5.3。
+从 `0x0` 写入可能重置工牌上的 Wi‑Fi、亮度等 NVS 设置；录音所在的 `storage`
+分区不在合并镜像范围内。
+
+Wi‑Fi 凭据和设备令牌仍通过蓝牙配网和 Context Hub 下发，不经过 USB。固件直接消费
+令牌、审批结果与语音反馈仍是后续工作。插件元数据见 [`package.json`](/package.json)，
+核心代码见 [`passport.js`](/passport.js)、[`personalization.js`](/personalization.js)
+与 [`client.js`](/client.js)。运行 `node --test *.test.js` 可执行插件测试。
 
 ## 找到你的起点
 

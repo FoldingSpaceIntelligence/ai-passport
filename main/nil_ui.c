@@ -7,6 +7,7 @@
 #include "nil_fonts.h"
 #include "nil_meta.h"
 #include "nil_net.h"
+#include "nil_text.h"
 
 #include "esp_log.h"
 #include "lvgl.h"
@@ -28,6 +29,26 @@ extern const uint8_t nil_avatar_clips_start[] asm("_binary_nil_avatar_clips_bin_
 extern const uint8_t nil_avatar_clips_end[] asm("_binary_nil_avatar_clips_bin_end");
 
 static const char *TAG = "nil_ui";
+
+// The 36 px face deliberately contains only the glyphs used by the checked-in
+// team names (plus UI strings). A profile edited in DSH may contain any GB2312
+// name, so fall back to the 24 px face that carries the full common set. The
+// plugin validates the profile; this check also protects older or manually
+// applied profiles from asking LVGL for a missing glyph.
+static bool font_covers_text(const lv_font_t *font, const char *text) {
+    if (!text || !*text) return false;
+    size_t remaining = strlen(text);
+    while (remaining) {
+        uint32_t cp;
+        size_t used = nil_utf8_decode(text, remaining, &cp);
+        if (!used || cp == 0xFFFD) return false;
+        lv_font_glyph_dsc_t glyph = {0};
+        if (!lv_font_get_glyph_dsc(font, &glyph, cp, 0) || glyph.is_placeholder) return false;
+        text += used;
+        remaining -= used;
+    }
+    return true;
+}
 
 // Monochrome neon: every colour is COLOR_NEON at a lower brightness, on black.
 // The avatar uses the same steps (tools/nil_make_avatar.py LEVELS).
@@ -179,10 +200,13 @@ static void build_card(void) {
     lv_image_set_inner_align(s_avatar_img, LV_IMAGE_ALIGN_STRETCH);
     lv_image_set_antialias(s_avatar_img, false);
 
+    const lv_font_t *name_font = font_covers_text(&nil_font_36, NIL_MEMBER_NAME)
+                              ? &nil_font_36 : &nil_font_24;
+    const int name_y = name_font == &nil_font_36 ? 204 : 212;
     for (int offset_y = 0; offset_y <= 1; offset_y++) {
         for (int offset_x = -1; offset_x <= 1; offset_x++) {
-            lv_obj_t *name = text(s_card, &nil_font_36, COLOR_NEON, NIL_MEMBER_NAME);
-            lv_obj_align(name, LV_ALIGN_TOP_MID, offset_x, 204 + offset_y);
+            lv_obj_t *name = text(s_card, name_font, COLOR_NEON, NIL_MEMBER_NAME);
+            lv_obj_align(name, LV_ALIGN_TOP_MID, offset_x, name_y + offset_y);
         }
     }
 

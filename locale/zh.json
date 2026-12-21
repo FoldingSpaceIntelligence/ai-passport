@@ -1,6 +1,6 @@
 {
   "meta": {
     "title": "AI Passport",
-    "description": "在 DSH 中配置 AI Passport：macOS 面板内直接用 CoreBluetooth 完成加密 BluFi 配网，另带 Web Bluetooth 备用页面、USB 识别、Context Hub 入网/飞书绑定与工牌通知回执。"
+    "description": "在 DSH 中设置 Nil Passport 首页的头像、名字和岗位，生成并烧录个性化固件；也支持 macOS 面板内加密 BluFi 配网、USB 端口选择、Context Hub 入网/飞书绑定与工牌通知回执。"
   }
 }

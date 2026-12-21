@@ -51,7 +51,7 @@ agent and Context Hub work on top, including the
 
 This repository also packages the **`@foldingspaceintelligence/dsh-ai-passport`**
 plugin for [DeepSeek Harness](https://github.com/deepseek-ai). Version 0.2.2
-adds **direct encrypted Bluetooth provisioning inside the DSH panel** on macOS:
+added **direct encrypted Bluetooth provisioning inside the DSH panel** on macOS:
 the Host talks to the badge's BLUFI GATT service through a bundled CoreBluetooth
 helper. No browser tab or official WeChat mini program is needed for this path.
 The SSID and password stay in the local DSH Host and are sent using DH-1024 +
@@ -64,13 +64,22 @@ provides a host-side notification inbox with acknowledgement. The Feishu OAuth
 app is the existing Context Hub gateway app; no separate Feishu app is required
 for this plugin.
 
-The current release is a **host companion**: it does not yet write Wi-Fi
-credentials or tokens into the badge over USB. Wi-Fi provisioning is implemented;
-profile, avatar, and name settings still need the corresponding firmware
-configuration GATT protocol from the colleague's Nil Passport source. Direct
-firmware token delivery, approval responses, and voice feedback are next. See the plugin
-metadata in [`package.json`](/package.json), [`passport.js`](/passport.js), and
-[`client.js`](/client.js). Run the plugin tests with `node --test *.test.js`.
+The plugin's **Badge home profile** card edits the avatar, display name, and role
+for the home screen. It saves the profile under the local DSH home directory,
+builds a personalized Nil Passport image in an isolated staging directory using
+the checked-in member-pack pipeline, and can flash that merged image to a
+selected USB port after explicit confirmation. Each person can keep their own
+profile and build locally; no source checkout is modified. Building and flashing
+need a local ESP-IDF 5.5.3 environment. Flashing from `0x0` may reset the badge's
+local Wi-Fi, brightness, and other NVS settings; the recording `storage`
+partition is outside the merged image.
+
+Wi-Fi credentials and device tokens are still delivered through Bluetooth
+provisioning and Context Hub, not over USB. Direct firmware token delivery,
+approval responses, and voice feedback remain later work. See the plugin
+metadata in [`package.json`](/package.json), [`passport.js`](/passport.js),
+[`personalization.js`](/personalization.js), and [`client.js`](/client.js). Run
+the plugin tests with `node --test *.test.js`.
 
 ## Find your starting point
 

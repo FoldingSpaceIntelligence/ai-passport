@@ -4,21 +4,70 @@ window.__ModuleLoader__.load({
     const React = require('react')
     const h = React.createElement
     const NS = 'ai-passport'
-    const clientVersion = '0.2.2'
+    const clientVersion = '0.3.0'
 
     const zh = {
       'panel': 'AI Passport',
       'title': 'AI Passport',
-      'subtitle': '在 DSH 内直接配置 AI Passport：CoreBluetooth 加密蓝牙配网、Context Hub 飞书绑定和通知回执。',
+      'subtitle': '在 DSH 内配置工牌首页的头像、名字和岗位，生成并烧录个性化固件，再做蓝牙配网、Context Hub 飞书绑定和通知回执。',
       'loading': '正在读取本机工牌配置…',
       'refresh': '刷新状态',
       'refreshing': '正在刷新…',
+      'profile.title': '0 · 工牌首页资料',
+      'profile.intro': '在插件里设置工牌首页的头像、显示名和岗位。点击「生成个性化固件」时会先自动保存当前资料，再编译只为这份资料生成的固件，随后一次性烧录到工牌；资料只保存在本机。',
+      'profile.avatar': '头像（64 × 64 像素）',
+      'profile.avatarPick': '选择图片',
+      'profile.avatarHint': '支持 PNG / JPEG / WebP。图片会裁成正方形并转为荧光绿像素头像；上传自定义头像后是静态头像，不选择则沿用固件当前动画头像。',
+      'profile.avatarUseCurrent': '使用固件当前头像',
+      'profile.avatarChosen': '已选择自定义头像，保存或生成时写入。',
+      'profile.avatarCurrent': '当前：沿用固件内置头像。',
+      'profile.avatarCustom': '当前：已保存自定义头像。',
+      'profile.avatarWillUseCurrent': '已选择：保存或生成后改用固件当前头像（尚未生效）。',
+      'profile.avatarEmpty': '内置头像',
+      'profile.avatarError': '无法读取图片，请换一张 PNG、JPEG 或 WebP 图片。',
+      'profile.name': '显示名',
+      'profile.namePh': '例如：John',
+      'profile.fitHint': '显示名和岗位都会居中显示在 240 px 宽的屏幕上，建议分别不超过 8 和 18 个汉字；过长可能在工牌上被截掉。',
+      'profile.fitWarning': '当前长度超过建议值，工牌上可能被截断；请缩短或确认后继续。',
+      'profile.titleLabel': '岗位 / 介绍',
+      'profile.titlePh': '例如：空间折叠创始人｜CEO',
+      'profile.memberId': '成员标识',
+      'profile.memberIdPh': '留空自动生成，例如 john',
+      'profile.memberIdHint': '用于 BLUFI 蓝牙名与后端令牌映射；留空会按显示名生成。若使用录音云端，服务器令牌名须为 <成员标识>-passport-01。',
+      'profile.idf': 'ESP-IDF export.sh 路径',
+      'profile.idfHint': '用于编译和烧录个性化固件。留空则尝试 ~/esp/esp-idf-v5.5.3/export.sh；每位要生成固件的成员都需要本机 ESP-IDF 5.5.3。',
+      'profile.advanced': '高级设置',
+      'profile.save': '保存资料',
+      'profile.saving': '正在保存…',
+      'profile.build': '生成个性化固件',
+      'profile.building': '正在生成…',
+      'profile.flash': '烧录到工牌',
+      'profile.flashing': '正在烧录…',
+      'profile.confirm': '我已确认：将把这份个性化固件写入所选工牌。从 0x0 写入可能重置工牌上的 Wi‑Fi、亮度等 NVS 设置；storage 通常不在合并镜像内，但从旧分区布局首次升级时会格式化 storage 录音。',
+      'profile.confirmTarget': '烧录目标：{port} · 固件 {sha}…',
+      'profile.port': 'USB 烧录端口',
+      'profile.portNone': '尚未发现 USB 串口；插好数据线并刷新状态后再烧录。',
+      'profile.portHint': '烧录前关闭串口监视器或其他占用该串口的程序。',
+      'profile.needIdf': '当前找不到 ESP-IDF export.sh。请先安装 / 激活 ESP-IDF 5.5.3，或在高级设置中填写 export.sh 的绝对路径。',
+      'profile.idfHelp': '查看 ESP-IDF 安装说明',
+      'profile.needSource': '当前插件安装不包含 Nil Passport 固件源码，无法生成个性化固件。请从完整仓库安装，或配置 firmwareRoot。',
+      'profile.saved': '资料已保存。',
+      'profile.buildStarted': '正在生成个性化固件，请保持 DSH 打开；首次构建可能需要几分钟。',
+      'profile.builtReady': '个性化固件已生成：{size} KB，SHA-256 前缀 {sha}…',
+      'profile.builtStale': '资料已变化，请重新生成固件后再烧录。',
+      'profile.builtNone': '还没有生成个性化固件。',
+      'profile.buildFailed': '生成失败：{message}',
+      'profile.flashDone': '烧录完成，工牌会重启。原有 Wi‑Fi、亮度等本机设置可能已恢复默认。',
+      'profile.flashFailed': '烧录失败：{message}',
+      'profile.flashNeedConfirm': '请先勾选烧录确认。',
+      'profile.flashNeedBuild': '请先生成最新的个性化固件。',
+      'profile.planNote': '烧录会写入编译好的完整合并镜像（0x0）。录音所在的 storage 分区不在合并镜像范围内；第一次从旧布局升级时会格式化它。',
       'device.title': '1 · 发现工牌',
       'device.found': '已发现 USB 工牌串口',
       'device.none': '尚未检测到 USB 工牌串口',
       'device.hint': '插好数据线并保持工牌开机；如果没出现，可拔插一次再刷新。',
       'device.idHint': '建议设备 ID：{id}',
-      'device.usbOnly': '本版是 DSH 主机侧配套，不会向固件写入数据。实体工牌要通过 USB 直接接收 Wi‑Fi 和令牌，还需要在同事的 Nil Passport 固件源码上增加控制协议。',
+      'device.usbOnly': '这里发现的串口用于上面的「工牌首页资料」个性化固件烧录。Wi‑Fi 仍通过蓝牙配网写入，这里不会直接写 Wi‑Fi 或令牌。',
       'wifi.title': '2 · 自研蓝牙配网',
       'wifi.intro': '直接在 DSH 面板里完成配网：Host 通过本机 CoreBluetooth（macOS）连接 AI Passport 的 BLUFI GATT，不需要打开网页或官方小程序。SSID/密码只在本机内加密并发送给工牌。',
       'wifi.step1': '工牌保持开机；当前固件长按下键进入 BLUFI Setup 蓝牙广播。',
@@ -139,16 +188,65 @@ window.__ModuleLoader__.load({
     const en = {
       'panel': 'AI Passport',
       'title': 'AI Passport',
-      'subtitle': 'Configure AI Passport directly inside DSH: encrypted CoreBluetooth provisioning, Context Hub Feishu binding and notification acknowledgements.',
+      'subtitle': 'Set the badge home avatar, name and role in DSH, build and flash a personalized image, then provision Wi‑Fi, bind Context Hub through Feishu and acknowledge notifications.',
       'loading': 'Reading the local badge configuration…',
       'refresh': 'Refresh status',
       'refreshing': 'Refreshing…',
+      'profile.title': '0 · Badge home profile',
+      'profile.intro': 'Set the badge home avatar, display name and role here. Build personalized firmware saves the current profile first, compiles an image for that profile, then lets you flash it once. The profile stays on this computer.',
+      'profile.avatar': 'Avatar (64 × 64 pixels)',
+      'profile.avatarPick': 'Choose image',
+      'profile.avatarHint': 'PNG, JPEG or WebP. The image is cropped and converted to neon-green pixel art. An uploaded avatar is static; without an upload the firmware’s current animated avatar stays.',
+      'profile.avatarUseCurrent': 'Use the firmware’s current avatar',
+      'profile.avatarChosen': 'Custom avatar selected; it will be written when you save or build.',
+      'profile.avatarCurrent': 'Current: firmware built-in avatar.',
+      'profile.avatarCustom': 'Current: saved custom avatar.',
+      'profile.avatarWillUseCurrent': 'Selected: use the firmware’s current avatar after saving (not applied yet).',
+      'profile.avatarEmpty': 'Built-in avatar',
+      'profile.avatarError': 'Could not read that image. Choose a PNG, JPEG or WebP file.',
+      'profile.name': 'Display name',
+      'profile.namePh': 'e.g. John',
+      'profile.fitHint': 'Both lines are centred on a 240 px screen. Keep them to roughly 8 and 18 CJK characters at most; longer text may be clipped on the badge.',
+      'profile.fitWarning': 'This is longer than recommended and may be clipped on the badge. Shorten it or continue after checking.',
+      'profile.titleLabel': 'Role / introduction',
+      'profile.titlePh': 'e.g. Founder ｜ CEO',
+      'profile.memberId': 'Member ID',
+      'profile.memberIdPh': 'Empty generates one, e.g. john',
+      'profile.memberIdHint': 'Used for the BLUFI device name and backend token mapping. Empty generates one from the display name. For cloud recordings the server token name must be <member-id>-passport-01.',
+      'profile.idf': 'ESP-IDF export.sh path',
+      'profile.idfHint': 'Used to compile and flash the personalized image. Empty tries ~/esp/esp-idf-v5.5.3/export.sh. Every person building a badge needs ESP-IDF 5.5.3 locally.',
+      'profile.advanced': 'Advanced settings',
+      'profile.save': 'Save profile',
+      'profile.saving': 'Saving…',
+      'profile.build': 'Build personalized firmware',
+      'profile.building': 'Building…',
+      'profile.flash': 'Flash badge',
+      'profile.flashing': 'Flashing…',
+      'profile.confirm': 'I confirm: write this personalized image to the selected badge. Writing from 0x0 may reset NVS settings such as Wi‑Fi and brightness. storage is normally outside the merged image, but the first upgrade from the old partition layout formats storage recordings.',
+      'profile.confirmTarget': 'Flash target: {port} · firmware {sha}…',
+      'profile.port': 'USB flash port',
+      'profile.portNone': 'No USB serial port found. Connect a data cable and refresh before flashing.',
+      'profile.portHint': 'Close serial monitors or other programs using this port before flashing.',
+      'profile.needIdf': 'ESP-IDF export.sh was not found. Install / activate ESP-IDF 5.5.3, or enter its absolute path under Advanced settings.',
+      'profile.idfHelp': 'ESP-IDF installation guide',
+      'profile.needSource': 'This plugin installation does not include the Nil Passport firmware source, so it cannot build a personalized image. Install from the full repository or configure firmwareRoot.',
+      'profile.saved': 'Profile saved.',
+      'profile.buildStarted': 'Building the personalized firmware. Keep DSH open; the first build can take several minutes.',
+      'profile.builtReady': 'Personalized firmware built: {size} KB, SHA-256 prefix {sha}…',
+      'profile.builtStale': 'The profile changed. Build it again before flashing.',
+      'profile.builtNone': 'No personalized firmware built yet.',
+      'profile.buildFailed': 'Build failed: {message}',
+      'profile.flashDone': 'Flashing finished and the badge will restart. Local Wi‑Fi, brightness and similar settings may be reset.',
+      'profile.flashFailed': 'Flashing failed: {message}',
+      'profile.flashNeedConfirm': 'Check the flash confirmation first.',
+      'profile.flashNeedBuild': 'Build the latest personalized firmware first.',
+      'profile.planNote': 'Flashing writes the compiled merged image from 0x0. Recording storage is outside the merged image; the first upgrade from the old layout formats it.',
       'device.title': '1 · Discover badge',
       'device.found': 'USB badge serial port found',
       'device.none': 'No USB badge serial port detected',
       'device.hint': 'Connect a data cable and keep the badge powered on. If it is missing, reconnect it and refresh.',
       'device.idHint': 'Suggested device ID: {id}',
-      'device.usbOnly': 'This release is the DSH host companion; it never writes to firmware. Direct USB Wi‑Fi and token delivery to the physical badge requires a control protocol added to the Nil Passport firmware source.',
+      'device.usbOnly': 'This serial port is for flashing the personalized image from Badge home profile above. Wi‑Fi is still written through Bluetooth provisioning; nothing here writes Wi‑Fi or tokens over USB.',
       'wifi.title': '2 · Self-hosted Bluetooth provisioning',
       'wifi.intro': 'Provision directly inside the DSH panel: the Host uses local CoreBluetooth (macOS) to connect to the AI Passport BLUFI GATT service. No browser tab or official mini program is needed. The SSID and password are encrypted locally before reaching the badge.',
       'wifi.step1': 'Keep the badge on. On the current firmware, long-press Down to enter BLUFI Setup advertising.',
@@ -348,6 +446,20 @@ window.__ModuleLoader__.load({
 .ch-update-status{max-width:360px;font-size:12px;line-height:1.45;text-align:left;color:var(--dsw-alias-label-secondary);overflow-wrap:anywhere}
 .ch-update-status.error{color:var(--dsw-alias-state-error-primary)}
 .ch-update-status.warn{color:var(--dsw-alias-state-warn-primary)}
+.ch-profile{display:grid;grid-template-columns:minmax(0,1fr) 140px;gap:20px;align-items:start}
+.ch-profile-fields{display:grid;gap:12px;min-width:0}
+.ch-profile-preview{display:grid;justify-items:center;gap:8px;padding:12px;border:1px solid var(--dsw-alias-border-l1);border-radius:12px;background:var(--dsw-alias-bg-layer-2)}
+.ch-profile-avatar{display:block;width:112px;height:112px;object-fit:contain;image-rendering:pixelated;background:#000;border:1px solid var(--dsw-alias-border-l1);border-radius:8px}
+.ch-profile-avatar-empty{display:flex;align-items:center;justify-content:center;width:112px;height:112px;border:1px dashed var(--dsw-alias-border-l1);border-radius:8px;color:var(--dsw-alias-label-secondary);font-size:12px;text-align:center;background:#000}
+.ch-profile-advanced{border-top:1px solid var(--dsw-alias-border-l1);padding-top:10px}
+.ch-profile-advanced summary{cursor:pointer;color:var(--dsw-alias-label-secondary);font-size:12px}
+.ch-profile-advanced-fields{display:grid;gap:11px;margin-top:11px}
+.ch-profile-status{font-size:12px;color:var(--dsw-alias-label-secondary);overflow-wrap:anywhere}
+.ch-confirm{display:flex;align-items:flex-start;gap:8px;font-size:12px;color:var(--dsw-alias-label-secondary);cursor:pointer}
+.ch-confirm input{margin:3px 0 0}
+.ch-file{display:inline-flex;align-items:center;gap:8px;font-size:12px;color:var(--dsw-alias-label-secondary);font-weight:400}
+.ch-file input{max-width:190px}
+@media (max-width:760px){.ch-profile{grid-template-columns:minmax(0,1fr)}.ch-profile-preview{grid-auto-flow:column;justify-content:start}}
 @media (max-width:760px){.ch-page{padding:18px 14px 34px}.ch-cols{grid-template-columns:minmax(0,1fr)}}
 `
 
@@ -522,6 +634,356 @@ window.__ModuleLoader__.load({
           'data-ai-passport-update': phase,
         }, h('span', null, buttonText), h('span', { className: 'ch-version-icon', 'aria-hidden': 'true' }, icon)),
         status && h('span', { className: `ch-update-status ${tone}`, role: tone === 'error' ? 'alert' : 'status' }, status))
+    }
+
+    const AVATAR_RGB = [[0, 0, 0], [19, 84, 7], [35, 158, 12], [57, 255, 20]]
+
+    function bytesToBase64(bytes) {
+      let binary = ''
+      for (let i = 0; i < bytes.length; i += 0x8000) {
+        binary += String.fromCharCode(...bytes.subarray(i, i + 0x8000))
+      }
+      return btoa(binary)
+    }
+
+    function cellsFromBase64(text) {
+      if (!text || typeof atob !== 'function') return null
+      try {
+        const binary = atob(text)
+        if (binary.length !== 64 * 64) return null
+        const cells = new Uint8Array(4096)
+        for (let i = 0; i < cells.length; i++) {
+          const value = binary.charCodeAt(i)
+          if (value > 3) return null
+          cells[i] = value
+        }
+        return cells
+      } catch { return null }
+    }
+
+    /**
+     * Convert 64 × 64 RGBA pixels into four neon-on-black levels. This runs in
+     * the browser right after the user picks an image, so the Host never needs
+     * an image-decoding dependency and only receives validated cell bytes.
+     */
+    function quantiseAvatar(rgba, width, height) {
+      if (width !== 64 || height !== 64 || !rgba || rgba.length !== 4096 * 4) throw new Error('avatar must be 64 × 64 RGBA')
+      const luminance = new Float32Array(4096)
+      const cells = new Uint8Array(4096)
+      let minimum = 255, maximum = 0, opaque = 0
+      for (let i = 0; i < 4096; i++) {
+        const offset = i * 4
+        if (rgba[offset + 3] < 16) { luminance[i] = -1; continue }
+        const value = rgba[offset] * 0.2126 + rgba[offset + 1] * 0.7152 + rgba[offset + 2] * 0.0722
+        luminance[i] = value
+        if (value < minimum) minimum = value
+        if (value > maximum) maximum = value
+        opaque++
+      }
+      if (!opaque) return cells
+      const range = maximum - minimum
+      let mean = 0
+      for (let i = 0; i < 4096; i++) {
+        if (luminance[i] < 0) continue
+        mean += range < 1 ? luminance[i] / 255 : (luminance[i] - minimum) / range
+      }
+      mean /= opaque
+      const invert = mean > 0.58
+      for (let i = 0; i < 4096; i++) {
+        if (luminance[i] < 0) { cells[i] = 0; continue }
+        let value = range < 1 ? luminance[i] / 255 : (luminance[i] - minimum) / range
+        if (invert) value = 1 - value
+        cells[i] = value < 0.2 ? 0 : value < 0.48 ? 1 : value < 0.78 ? 2 : 3
+      }
+      return cells
+    }
+
+    function previewCells(cells) {
+      if (!(cells instanceof Uint8Array) || cells.length !== 4096 || typeof document === 'undefined') return ''
+      const canvas = document.createElement('canvas')
+      canvas.width = 64
+      canvas.height = 64
+      const context = canvas.getContext('2d')
+      if (!context) return ''
+      const image = context.createImageData(64, 64)
+      for (let i = 0; i < 4096; i++) {
+        const rgb = AVATAR_RGB[cells[i]] || AVATAR_RGB[0]
+        image.data[i * 4] = rgb[0]
+        image.data[i * 4 + 1] = rgb[1]
+        image.data[i * 4 + 2] = rgb[2]
+        image.data[i * 4 + 3] = 255
+      }
+      context.putImageData(image, 0, 0)
+      return canvas.toDataURL('image/png')
+    }
+
+    function previewFromStored(text) {
+      const cells = cellsFromBase64(text)
+      return cells ? previewCells(cells) : ''
+    }
+
+    function HomeProfile({ t, info, send, getStatus }) {
+      const initial = info?.personalization || {}
+      const initialProfile = initial.profile || {}
+      const [form, setForm] = React.useState({
+        name: initialProfile.name || '',
+        title: initialProfile.title || '',
+        id: initialProfile.saved ? (initialProfile.id || '') : '',
+        idfExport: initial.settings?.idfExport || '',
+        avatarCells: initialProfile.avatarCells || null,
+        avatarPreview: initialProfile.avatarCells ? previewFromStored(initialProfile.avatarCells) : '',
+      })
+      const [data, setData] = React.useState(initial)
+      const [busy, setBusy] = React.useState('')
+      const [error, setError] = React.useState('')
+      const [notice, setNotice] = React.useState('')
+      const [port, setPort] = React.useState((info?.ports || [])[0]?.path || '')
+      const [confirm, setConfirm] = React.useState(false)
+
+      const ports = info?.ports || []
+      const effectivePort = ports.some(item => item.path === port) ? port : (ports[0]?.path || '')
+      const profile = data?.profile || initialProfile
+      const build = data?.build || {}
+      const flash = data?.flash || {}
+      const capabilities = data?.capabilities || {}
+      const dirty = form.name.trim() !== profile.name || form.title.trim() !== profile.title
+        || form.id.trim() !== profile.id || (form.avatarCells || null) !== (profile.avatarCells || null)
+      const stale = build.phase === 'ready' && (build.stale || dirty)
+      const sourceOk = capabilities.firmwareSource === true
+      const idfOk = capabilities.idfExport?.configured === true
+      const buildingNow = build.phase === 'staging' || build.phase === 'building'
+      const flashingNow = flash.phase === 'flashing'
+      const working = Boolean(busy) || buildingNow || flashingNow
+
+      // A parent refresh replaces `info`; keep the profile card's build/flash
+      // state in sync without overwriting fields the user is still editing.
+      React.useEffect(() => {
+        if (info?.personalization) setData(info.personalization)
+      }, [info?.personalization])
+
+      // A different USB port or a re-plugged enumeration invalidates any
+      // earlier confirmation; the user must confirm the new target again.
+      React.useEffect(() => { setConfirm(false) }, [effectivePort])
+
+      // Long builds and flashes continue on the Host. Poll from an effect, not
+      // only from the click handler, so leaving and re-entering this panel
+      // resumes visible progress and terminal success/failure feedback.
+      React.useEffect(() => {
+        if (!buildingNow && !flashingNow) return undefined
+        let stopped = false
+        let timer = null
+        const tick = async () => {
+          try {
+            const full = await getStatus()
+            if (stopped) return
+            const next = full.personalization
+            if (!next) return
+            setData(next)
+            if (next.build?.phase === 'ready') {
+              setNotice(''); setError(''); setConfirm(false)
+            } else if (next.build?.phase === 'failed') {
+              setNotice(''); setError(t('profile.buildFailed').replace('{message}', next.build.message || ''))
+            }
+            if (next.flash?.phase === 'done') {
+              setConfirm(false); setNotice(t('profile.flashDone'))
+            } else if (next.flash?.phase === 'failed') {
+              setError(t('profile.flashFailed').replace('{message}', next.flash.message || ''))
+            }
+            const stillBuilding = next.build?.phase === 'staging' || next.build?.phase === 'building'
+            const stillFlashing = next.flash?.phase === 'flashing'
+            if (!stopped && (stillBuilding || stillFlashing)) timer = setTimeout(tick, 1500)
+          } catch (e) {
+            if (stopped) return
+            setError(String(e?.message || e))
+            timer = setTimeout(tick, 3000)
+          }
+        }
+        timer = setTimeout(tick, 1200)
+        return () => { stopped = true; clearTimeout(timer) }
+      }, [buildingNow, flashingNow])
+
+      function changeField(field, value) {
+        setConfirm(false)
+        setForm(previous => ({ ...previous, [field]: value }))
+      }
+
+      async function saveFields() {
+        const payload = await send({
+          action: 'save-profile', name: form.name, title: form.title, id: form.id.trim(),
+          avatarCells: form.avatarCells || null, idfExport: form.idfExport.trim(),
+        })
+        const next = payload.personalization
+        setConfirm(false)
+        setData(next)
+        setForm(previous => ({
+          ...previous,
+          name: next.profile.name, title: next.profile.title, id: next.profile.id,
+          idfExport: next.settings?.idfExport || '',
+        }))
+        return next
+      }
+
+      async function save(event) {
+        event?.preventDefault?.()
+        if (working) return
+        setBusy('save'); setError(''); setNotice('')
+        try {
+          await saveFields()
+          setNotice(t('profile.saved'))
+        } catch (e) { setError(String(e?.message || e)) } finally { setBusy('') }
+      }
+
+      async function buildFirmware() {
+        if (working) return
+        setBusy('build'); setError(''); setNotice(t('profile.buildStarted'))
+        try {
+          await saveFields()
+          const started = await send({ action: 'build-profile' })
+          setData(started.personalization)
+        } catch (e) { setNotice(''); setError(String(e?.message || e)) } finally { setBusy('') }
+      }
+
+      async function flashBadge() {
+        if (working) return
+        if (!confirm) { setError(t('profile.flashNeedConfirm')); return }
+        if (!(build.phase === 'ready' && !stale)) { setError(t('profile.flashNeedBuild')); return }
+        if (!effectivePort) { setError(t('profile.portNone')); return }
+        setBusy('flash'); setError(''); setNotice('')
+        try {
+          const started = await send({ action: 'flash-profile', port: effectivePort, confirm: true })
+          setData(started.personalization)
+          setConfirm(false)
+        } catch (e) { setError(String(e?.message || e)) } finally { setBusy('') }
+      }
+
+      async function pickAvatar(event) {
+        if (working) return
+        const input = event?.currentTarget || event?.target
+        const file = input?.files?.[0]
+        if (!file) return
+        setBusy('avatar'); setError(''); setNotice('')
+        try {
+          if (!/^image\/(png|jpeg|webp)$/i.test(file.type || '') || typeof createImageBitmap !== 'function' || typeof document === 'undefined') {
+            throw new Error(t('profile.avatarError'))
+          }
+          const bitmap = await createImageBitmap(file)
+          const canvas = document.createElement('canvas')
+          canvas.width = 64
+          canvas.height = 64
+          const context = canvas.getContext('2d', { willReadFrequently: true })
+          context.fillStyle = '#000'
+          context.fillRect(0, 0, 64, 64)
+          const side = Math.min(bitmap.width, bitmap.height)
+          context.drawImage(bitmap, Math.floor((bitmap.width - side) / 2), Math.floor((bitmap.height - side) / 2), side, side, 0, 0, 64, 64)
+          bitmap.close?.()
+          const cells = quantiseAvatar(context.getImageData(0, 0, 64, 64).data, 64, 64)
+          setConfirm(false)
+          setForm(previous => ({ ...previous, avatarCells: bytesToBase64(cells), avatarPreview: previewCells(cells) }))
+        } catch (e) { setError(String(e?.message || t('profile.avatarError'))) }
+        finally { setBusy(''); if (input) input.value = '' }
+      }
+
+      let buildMessage = t('profile.builtNone')
+      if (build.phase === 'staging' || build.phase === 'building') buildMessage = build.message || t('profile.building')
+      else if (build.phase === 'failed') buildMessage = t('profile.buildFailed').replace('{message}', build.message || '')
+      else if (stale) buildMessage = t('profile.builtStale')
+      else if (build.phase === 'ready') {
+        buildMessage = t('profile.builtReady').replace('{size}', String(Math.round((build.size || 0) / 1024)))
+          .replace('{sha}', String(build.sha256 || '').slice(0, 12))
+      }
+      let flashMessage = ''
+      if (flash.phase === 'flashing') flashMessage = t('profile.flashing')
+      else if (flash.phase === 'failed') flashMessage = t('profile.flashFailed').replace('{message}', flash.message || '')
+      const savedAvatar = profile.avatarCells || null
+      const avatarState = form.avatarCells
+        ? (form.avatarCells === savedAvatar ? t('profile.avatarCustom') : t('profile.avatarChosen'))
+        : (savedAvatar ? t('profile.avatarWillUseCurrent') : t('profile.avatarCurrent'))
+      const nameCount = Array.from(form.name).length
+      const titleCount = Array.from(form.title).length
+      const overRecommended = nameCount > 8 || titleCount > 18
+      const canFlash = !working && build.phase === 'ready' && !stale && effectivePort && confirm && idfOk
+      const canConfirm = !working && build.phase === 'ready' && !stale && Boolean(effectivePort)
+
+      return h('section', { className: 'ch-card', 'data-ai-passport-profile': '' },
+        h('h2', { style: { margin: '0 0 5px', fontSize: '18px' } }, t('profile.title')),
+        h('p', { className: 'ch-sub', style: { margin: '0 0 9px' } }, t('profile.intro')),
+        !sourceOk && h('div', { className: 'ch-warn', role: 'note' }, t('profile.needSource')),
+        !idfOk && h('div', { className: 'ch-warn', role: 'note' }, t('profile.needIdf'), ' ',
+          h('a', { href: 'https://github.com/FoldingSpaceIntelligence/ai-passport/blob/main/README.md', target: '_blank', rel: 'noopener noreferrer' }, t('profile.idfHelp'))),
+        error && h('div', { className: 'ch-error', role: 'alert' }, error),
+        notice && h('div', { className: 'ch-notice', role: 'status' }, notice),
+        (busy === 'build' || busy === 'flash' || buildingNow || flashingNow)
+          && h('progress', { style: { width: '100%', height: '6px', accentColor: 'var(--dsw-alias-brand-primary)' }, 'aria-label': busy === 'flash' || flashingNow ? t('profile.flashing') : t('profile.building') }),
+        h('div', { className: 'ch-profile' },
+          h('div', { className: 'ch-profile-fields' },
+            h('div', null,
+              h('div', { style: { fontWeight: 650, fontSize: '12px', marginBottom: '6px' } }, t('profile.avatar')),
+              h('label', { className: 'ch-file' }, t('profile.avatarPick'),
+                h('input', { type: 'file', accept: 'image/png,image/jpeg,image/webp', disabled: working, onChange: pickAvatar })),
+              h('p', { className: 'ch-sub', style: { margin: '6px 0' } }, t('profile.avatarHint')),
+              form.avatarCells && h('button', {
+                type: 'button', className: 'ch-btn ghost', disabled: working,
+                onClick: () => { setConfirm(false); setForm(previous => ({ ...previous, avatarCells: null, avatarPreview: '' })) },
+              }, t('profile.avatarUseCurrent'))),
+            h('label', null, `${t('profile.name')} · ${nameCount}/16`,
+              h('input', {
+                className: 'ch-input', value: form.name, maxLength: 16, disabled: working,
+                placeholder: t('profile.namePh'), onChange: e => changeField('name', e.target.value),
+              })),
+            h('label', null, `${t('profile.titleLabel')} · ${titleCount}/28`,
+              h('input', {
+                className: 'ch-input', value: form.title, maxLength: 28, disabled: working,
+                placeholder: t('profile.titlePh'), onChange: e => changeField('title', e.target.value),
+              })),
+            h('p', { className: 'ch-sub', style: { margin: 0 } }, t('profile.fitHint')),
+            overRecommended && h('p', { className: 'ch-warn', role: 'note', style: { margin: 0 } }, t('profile.fitWarning')),
+            h('div', { className: 'ch-actions' },
+              h('button', { type: 'button', className: 'ch-btn', disabled: working || !form.name.trim() || !form.title.trim(), onClick: save },
+                busy === 'save' ? t('profile.saving') : t('profile.save')),
+              h('button', {
+                type: 'button', className: 'ch-btn primary',
+                disabled: working || !sourceOk || !form.name.trim() || !form.title.trim(), onClick: buildFirmware,
+              }, busy === 'build' || buildingNow ? t('profile.building') : t('profile.build'))),
+            h('details', { className: 'ch-profile-advanced' },
+              h('summary', null, t('profile.advanced')),
+              h('div', { className: 'ch-profile-advanced-fields' },
+                h('label', null, t('profile.memberId'),
+                  h('input', {
+                    className: 'ch-input', value: form.id, maxLength: 32, disabled: working,
+                    placeholder: t('profile.memberIdPh'),
+                    onChange: e => changeField('id', e.target.value),
+                  }),
+                  h('span', { className: 'ch-sub' }, t('profile.memberIdHint'))),
+                h('label', null, t('profile.idf'),
+                  h('input', {
+                    className: 'ch-input', value: form.idfExport, disabled: working,
+                    placeholder: '~/esp/esp-idf-v5.5.3/export.sh',
+                    onChange: e => changeField('idfExport', e.target.value),
+                  }),
+                  h('span', { className: 'ch-sub' }, t('profile.idfHint'))))),
+            h('div', { className: 'ch-profile-status', role: 'status' }, buildMessage)),
+          h('div', { className: 'ch-profile-preview' },
+            form.avatarPreview
+              ? h('img', { className: 'ch-profile-avatar', src: form.avatarPreview, alt: t('profile.avatar') })
+              : h('div', { className: 'ch-profile-avatar-empty' }, t('profile.avatarEmpty')),
+            h('div', { className: 'ch-profile-status', style: { textAlign: 'center' } }, avatarState))),
+        h('div', { style: { borderTop: '1px solid var(--dsw-alias-border-l1)', margin: '16px 0', paddingTop: '14px' } },
+          h('label', null, t('profile.port'),
+            h('select', {
+              className: 'ch-input', value: effectivePort, disabled: working || !ports.length,
+              onChange: e => { setPort(e.target.value); setConfirm(false) },
+            }, ports.length ? ports.map(item => h('option', { key: item.path, value: item.path }, `${item.name || item.path}${item.name && item.name !== item.path ? ` · ${item.path}` : ''}`)) : h('option', { value: '' }, t('profile.portNone')))),
+          h('p', { className: 'ch-sub', style: { margin: '6px 0' } }, t('profile.portHint')),
+          build.phase === 'ready' && !stale && effectivePort && h('div', { className: 'ch-profile-status', style: { margin: '4px 0 8px' } },
+            t('profile.confirmTarget').replace('{port}', effectivePort).replace('{sha}', String(build.sha256 || '').slice(0, 12))),
+          h('label', { className: 'ch-confirm' },
+            h('input', { type: 'checkbox', checked: confirm, disabled: !canConfirm, onChange: e => setConfirm(e.target.checked) }),
+            h('span', null, t('profile.confirm'))),
+          h('div', { className: 'ch-actions', style: { marginTop: '10px' } },
+            h('button', { type: 'button', className: 'ch-btn primary', disabled: !canFlash, onClick: flashBadge },
+              busy === 'flash' || flashingNow ? t('profile.flashing') : t('profile.flash'))),
+          flashMessage && h('div', { className: 'ch-profile-status', role: 'status', style: { marginTop: '8px' } }, flashMessage),
+          h('p', { className: 'ch-sub', style: { margin: '8px 0 0' } }, t('profile.planNote'))))
     }
 
     function AiPassportPage(props) {
@@ -741,7 +1203,10 @@ window.__ModuleLoader__.load({
       const header = h('header', { className: 'ch-head' },
         h('span', { className: 'ch-badge', 'aria-hidden': true }, h(PassportIcon, { size: 28 })),
         h('div', { className: 'ch-title' }, h('h1', null, t('title')), h('p', null, t('subtitle'))),
-        h('div', { className: 'ch-head-tools' }, h(UpdateControl, { t, lastUpdate: info?.update })))
+        h('div', { className: 'ch-head-tools' },
+          h('button', { type: 'button', className: 'ch-btn', disabled: !!busy, onClick: refreshNow },
+            busy === 'refresh' ? t('refreshing') : t('refresh')),
+          h(UpdateControl, { t, lastUpdate: info?.update })))
 
       const deviceCard = h('section', { className: 'ch-card' },
         h('h2', { style: { margin: '0 0 9px', fontSize: '18px' } }, t('device.title')),
@@ -885,6 +1350,7 @@ window.__ModuleLoader__.load({
           notice && h('div', { className: 'ch-notice', role: 'status' }, notice),
           info?.pluginVersion && info.pluginVersion !== clientVersion && h('div', { className: 'ch-warn', role: 'note' }, t('version.mismatch').replace('{client}', clientVersion).replace('{host}', info.pluginVersion)),
           !info && h('div', { className: 'ch-sub', role: 'status' }, t('loading')),
+          info && h(HomeProfile, { t, info, send, getStatus }),
           info && deviceCard,
           info && wifiCard,
           info && (pending ? pendingCard : binding ? boundCard : enrollForm),
@@ -903,6 +1369,7 @@ window.__ModuleLoader__.load({
           name: 'main', key: 'ai-passport', locale: NS,
         }, AiPassportPage)), 'ai-passport: main page')
       },
+      _test: { HomeProfile, quantiseAvatar, previewCells, bytesToBase64 },
     }
   },
 })

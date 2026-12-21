@@ -42,6 +42,9 @@ test('AI Passport routes are owner-only and status is sanitized', async t => {
     stateFile: path.join(root, 'state.json'),
     companyNetworksFile: path.join(root, 'missing-company-networks.json'),
     updateStatusFile: path.join(root, 'update-status.json'),
+    profileFile: path.join(root, 'profile.json'),
+    buildRoot: path.join(root, 'firmware-build'),
+    idfExport: path.join(root, 'missing-idf-export.sh'),
   })
   for (const routePath of ['/ai-passport/status', '/ai-passport/action', '/ai-passport/update-check', '/ai-passport/update']) {
     assert.equal(routes.has(routePath), true, routePath)
@@ -59,6 +62,9 @@ test('AI Passport routes are owner-only and status is sanitized', async t => {
   assert.equal(status.json.pending, null)
   assert.equal(status.json.defaultEndpoint, 'https://context.foldingspace.tech')
   assert.equal(JSON.stringify(status.json).includes('deviceToken'), false)
+  assert.equal(status.json.personalization.profile.name.length > 0, true)
+  assert.equal(status.json.personalization.build.phase, 'idle')
+  assert.equal(status.json.personalization.capabilities.idfExport.configured, false)
   assert.match(status.json.guideUrl, /^https:\/\/ai-passport\.folotoy\.cn\//)
   assert.match(status.json.miniProgramUrl, /^weixin:\/\//)
   const unknown = await invoke(actionHandler, 'POST', { action: 'unknown' }, owner)
@@ -67,4 +73,15 @@ test('AI Passport routes are owner-only and status is sanitized', async t => {
   const missingBinding = await invoke(actionHandler, 'POST', { action: 'notifications' }, owner)
   assert.equal(missingBinding.status, 400)
   assert.match(missingBinding.json.error, /尚未.*绑定/)
+  const saved = await invoke(actionHandler, 'POST', {
+    action: 'save-profile', name: '李雷', title: '产品经理', id: 'lilei', idfExport: '',
+  }, owner)
+  assert.equal(saved.status, 200)
+  assert.equal(saved.json.personalization.profile.name, '李雷')
+  assert.equal(saved.json.personalization.profile.id, 'lilei')
+  const badProfile = await invoke(actionHandler, 'POST', { action: 'save-profile', name: '', title: '岗位' }, owner)
+  assert.equal(badProfile.status, 400)
+  const flashWithoutBuild = await invoke(actionHandler, 'POST', { action: 'flash-profile', port: '/dev/cu.usbmodem1101', confirm: true }, owner)
+  assert.equal(flashWithoutBuild.status, 400)
+  assert.match(flashWithoutBuild.json.error, /生成个性化固件|可烧录/)
 })

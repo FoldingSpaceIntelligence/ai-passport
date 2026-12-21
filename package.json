@@ -1,9 +1,9 @@
 {
   "name": "@foldingspaceintelligence/dsh-ai-passport",
-  "version": "0.2.2",
+  "version": "0.3.0",
   "type": "module",
   "license": "MIT",
-  "description": "DeepSeek Harness companion for AI Passport badges: direct in-DSH CoreBluetooth encrypted BluFi Wi-Fi provisioning (macOS), browser fallback, USB discovery, Context Hub enrollment and notification acknowledgements.",
+  "description": "DeepSeek Harness companion for Nil Passport: edit the badge home avatar, name and role, build and flash a personalized image, provision BLUFI Wi-Fi directly inside DSH (macOS), bind Context Hub through Feishu and acknowledge notifications.",
   "keywords": [
     "deepseek-harness",
     "dsh",
@@ -38,11 +38,20 @@
     "native-ble.js",
     "native",
     "updater.js",
+    "personalization.js",
     "client.js",
     "cordis.patch.yml",
     "locale/*.json",
     "icon.svg",
-    "LICENSE"
+    "LICENSE",
+    "main",
+    "components",
+    "tools",
+    "assets/fonts",
+    "CMakeLists.txt",
+    "partitions.csv",
+    "sdkconfig.defaults",
+    "dependencies.lock"
   ],
   "scripts": {
     "test": "node --test *.test.js"

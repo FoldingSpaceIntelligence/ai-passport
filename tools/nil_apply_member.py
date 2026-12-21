@@ -71,7 +71,10 @@ def main() -> int:
             titles.append(json.loads(mj.read_text(encoding="utf-8"))["title"])
     title_lines = ",\n".join(f"    {c_string(t)}" for t in titles)
 
-    blufi = f"BLUFI_{meta['name']}Passport"
+    # A member pack may supply an explicit advertising name. This lets a
+    # display name be Chinese, or longer than an advertising name should be,
+    # without changing the BLE name used by the provisioning mini program.
+    blufi = str(meta.get("blufi") or f"BLUFI_{meta['name']}Passport")
     header = HEADER.format(
         id=c_string(meta["id"]),
         name=c_string(meta["name"]),
