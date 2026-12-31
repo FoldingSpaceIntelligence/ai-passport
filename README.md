@@ -1,3 +1,42 @@
+# Badge Studio · 工牌模板商店 v1.0.0
+
+**先选模板，再换成自己的资料。** 不用改 C 代码，也不用给每位同事新开一个分支。商店运行在本机，预览无需连接工牌。
+
+| 模板 | 作者 | 适合场景 | 真机操作 |
+| --- | --- | --- | --- |
+| **星夜名片 · Dino** | John | 海外展会、商务交换名片、恐龙跑酷 | ↓ 中英文；↑ 微信 → 小红书 → 中文；码页 ↓ 反色、确认返回。名片确认进游戏，再按开局、跳跃或重开，↓ 下蹲，长按确认退出。无录音、无联网。 |
+| **霓虹原版 · Neon** | 林韬（Nil） | 像素名片、录音回放、待办与 Agent 收件箱 | 保留原版操作。默认头像有动画，自定义头像转为静态像素画。仅模拟首页，浏览器不录音。联网与云端功能需另配服务。 |
+
+![星夜名片中英文示例与游戏画面](studio/example.png)
+
+### 同事快速开始
+
+macOS / Linux，建议 Python 3.12、Git、Bash 和支持中文的现代浏览器。第一次需要联网，在仓库 `build/` 下的独立环境安装 Pillow 和 zxing-cpp，不动系统 Python。**只想预览不需要 ESP-IDF。**
+
+```bash
+git clone --branch feature/badge-studio --single-branch https://github.com/FoldingSpaceIntelligence/ai-passport.git badge-studio
+cd badge-studio
+bash studio.command
+```
+
+也可下载 [商店独立包](https://github.com/FoldingSpaceIntelligence/ai-passport/releases/download/v1.0.0-badge-studio/Badge-Studio-v1.0.0.zip) 或 [v1.0.0 源码](https://github.com/FoldingSpaceIntelligence/ai-passport/releases/tag/v1.0.0-badge-studio)，解压后在该目录执行 `bash studio.command`。浏览器会打开 `http://127.0.0.1:4174/`。端口冲突可加 `--port 4180`。关闭终端服务用 Ctrl+C。
+
+1. 点击模板，改姓名、职位、头像。星夜版还可以改中英文公司、上传微信和小红书各一张**单个标准二维码**截图。商店本地提取内容、重绘和回读校验，不保留截图的边框和中心图案。未替换时用无账号的演示码。实际使用前请用手机复扫两张码。
+2. 星夜版可以点按预览下的按键，或用方向键和回车试玩。名片字形按当前浏览器画面生成，请检查字形、裁剪和行宽。霓虹版使用设备点阵字体，生僻字或过长的内容请缩短或替换。
+3. 点「导出资料」把私有 `badge-private.json` 放到仓库外，下次「导入资料」即可复用。刷新页面不保留未导出的改动。**资料文件含个人图片和二维码，不要发到群里或提交到 Git。** 分享模板请发仓库或版本链接。
+4. 点「生成本地工程」。商店在 `build/studio/` 下新建独立目录，不覆盖任何其他人的工程、不继承 `main/nil_secrets.h`。根据[环境指南](docs/development/engineering/environment-setup.zh_CN.md)激活 ESP-IDF v5.5.3，在仓库根目录粘贴页面给出的编译命令（如 `bash studio.command build dino-xxxxxxxx`）。命令产出并校验工程内的固件归档，**不自动烧录**。不要用仓库根目录的默认固件代替所选模板。
+5. 也可点「复制给开发助手」，把带工程编号的指令交给开发助手。示例：「请用 Badge Studio 生成的工程编号，验证构建并检查已连接设备的分区。只更新应用，保留录音和设置；先给我确认，不要整片擦除。」[烧录与数据说明](docs/development/engineering/firmware-layout.zh_CN.md)。原版保留其启动恢复策略：NVS 初始化异常或录音区挂载失败时可能重置相应分区，重要数据请先导出。勿分享带个人信息的编译产物。
+
+### 同步后续版本
+
+在上面克隆的独立目录中先导出资料、停止商店，再运行 `git pull --ff-only` 和 `bash studio.command`，导入资料重新生成。旧工程是快照，不会自动更新。源码压缩包用户请下载新版本后再导入。**商店的版本号独立于 DSH 插件**；根目录工程和插件默认仍是 Neon。个人游戏版已在 ESP32-C3 工牌上验证，使用自己资料生成的版本需要重新验收。
+
+维护：`studio/web/` 是本地界面；`studio/pack.py` 选择独立固件源并生成资源，`studio/firmware/` 是游戏版，`main/` 是原版。修改游戏后用 Zig 0.14.1 运行 `bash tools/build_badge_game.sh` 重建浏览器 WASM。运行 `build/studio-venv/bin/python studio/test_pack.py`、`node --test *.test.js` 和 `./tools/validate.sh`；两种模板的独立工程还要分别用页面命令构建。`v*-badge-studio` 是源码版本，不发布默认工牌镜像。
+
+---
+
+以下是 **Neon 原版** 的功能与开发说明，不适用于星夜版。商店生成的原版工程使用你填写的资料和 `BLUFI_StudioPassport`。
+
 # Nil Passport · Neon
 
 Nil 的动态电子工牌（荧光绿像素版），运行在 FoloToy AI Passport（ESP32-C3、240 × 320 屏、三键）上，

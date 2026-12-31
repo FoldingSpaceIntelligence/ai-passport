@@ -4,6 +4,8 @@ on:
   push:
     tags:
       - "**"
+      # Studio is a source release: never attach the unrelated default member firmware.
+      - "!v*-badge-studio"
   workflow_dispatch:
 
 permissions:

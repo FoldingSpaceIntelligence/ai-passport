@@ -6,6 +6,10 @@
 
 This file is the only mandatory entry point for AI-assisted work in this repository. Read task-specific documents from the routing table below; do not load every README by default.
 
+## Badge Studio v1.0.0 · template selection
+
+For a teammate badge, launch `bash studio.command` first. Select **Dino** (bilingual offline card, two QR codes and game) or **Neon** (original voice and inbox firmware). See the [quick start](README.md). Generate an isolated project, then build **its exact ID** with `bash studio.command build <id>` under ESP-IDF 5.5.3. The root build is not the selected template. Do not publish profiles, QR content, screenshots of real accounts or generated binaries. Never flash from a template choice alone; confirm port, verified artifact, layout, data impact and permission separately.
+
 ## Required AI skills
 
 The following five skills are required for AI-assisted development in this repository:

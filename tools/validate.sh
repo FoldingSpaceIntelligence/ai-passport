@@ -99,6 +99,16 @@ run_static_checks() {
             tests/test_key_guard.c -o "${test_dir}/test_key_guard"
         "${test_dir}/test_key_guard"
     fi
+    if [[ -f studio/firmware/badge.c ]]; then
+        "${CC:-cc}" -std=c11 -Wall -Wextra -Werror -Istudio/firmware \
+            tests/test_badge.c studio/firmware/badge.c studio/firmware/nil_game.c \
+            -o "${test_dir}/test_badge"
+        "${test_dir}/test_badge"
+        "${CC:-cc}" -std=c11 -Wall -Wextra -Werror -Istudio/firmware \
+            tests/test_nil_game.c studio/firmware/nil_game{,_art,_sound}.c \
+            -o "${test_dir}/test_nil_game"
+        "${test_dir}/test_nil_game"
+    fi
     # Nil Passport application logic.
     if [[ -f main/nil_nav.c ]]; then
         # The recording subtitle uses the 12 px subset. Larger fonts cannot cover it.

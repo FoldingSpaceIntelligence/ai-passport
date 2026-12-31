@@ -14,3 +14,8 @@ managed_components/
 
 # Local API keys for the Nil Passport cloud worker (template: main/nil_secrets.example.h).
 /main/nil_secrets.h
+
+# Local template workspaces and interpreter caches
+/studio/__pycache__/
+/.badge-local/
+/badge-private*.json
