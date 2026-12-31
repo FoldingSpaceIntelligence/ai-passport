@@ -6,6 +6,8 @@
 
 本仓库提供一套基于 GitHub Actions 的自动构建与发布流水线，用于在打 tag 时自动编译固件并发布 Release。
 
+例外：`v*-badge-studio` 标签用于单独发布本地模板商店的源码，不触发此工作流，避免附带默认成员的固件。其他标签和手动构建不变。
+
 本文件与 `.github/workflows/build-firmware.yml` 一同维护，工作流行为变化时必须同步更新。
 
 ## 触发条件
