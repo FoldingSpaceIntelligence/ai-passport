@@ -130,7 +130,7 @@ static bool fail(nil_inbox_reader_t *reader) {
 }
 
 static bool append_object(nil_inbox_reader_t *reader, char c) {
-    if (reader->obj_len + 1 >= sizeof(reader->obj)) return fail(reader);
+    if ((size_t)reader->obj_len + 1 >= sizeof(reader->obj)) return fail(reader);
     reader->obj[reader->obj_len++] = c;
     return true;
 }
